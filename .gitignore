@@ -1,0 +1,39 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Configuration
+/.env
+/config/database.php
+
+# Uploads (keep directory structure)
+/uploads/*
+!/uploads/.gitkeep
+
+# Storage
+/storage/*
+!/storage
+/storage/*.gitkeep
+/storage/pdfs/*
+!/storage/pdfs
+!/storage/pdfs/.gitkeep
+
+# Logs
+*.log
+/logs/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+
