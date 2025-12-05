@@ -51,7 +51,9 @@ elseif ($userRole === ROLE_HEAD_MARKETER) {
         ['title' => 'Properties', 'icon' => 'building', 'url' => '/properties'],
         ['title' => 'Leads', 'icon' => 'people', 'url' => '/leads'],
         ['title' => 'My Team', 'icon' => 'people-fill', 'url' => '/staff'],
+        ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
+        ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
 // Marketer
@@ -68,7 +70,9 @@ elseif ($userRole === ROLE_HEAD_MEDIA) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'Media Assets', 'icon' => 'images', 'url' => '/media/assets'],
         ['title' => 'Requests', 'icon' => 'inbox', 'url' => '/media/requests'],
+        ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
+        ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
 // Media Staff
@@ -85,9 +89,11 @@ elseif ($userRole === ROLE_HEAD_ACCOUNTING) {
         ['title' => 'Invoices', 'icon' => 'receipt', 'url' => '/accounting/invoices'],
         ['title' => 'Payments', 'icon' => 'cash-coin', 'url' => '/accounting/payments'],
         ['title' => 'Receipts', 'icon' => 'file-earmark-text', 'url' => '/accounting/receipts'],
+        ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
         // Accounting reports can also reuse the global project reports list for now
         ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/projects/reports'],
+        ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
 // Accounting Staff
@@ -105,7 +111,9 @@ elseif ($userRole === ROLE_HEAD_FIELD) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'Projects', 'icon' => 'folder', 'url' => '/projects'],
         ['title' => 'Site Reports', 'icon' => 'file-text', 'url' => '/projects/reports'],
+        ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
+        ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
 // Field Staff
@@ -113,6 +121,14 @@ elseif ($userRole === ROLE_FIELD) {
     $menuItems = [
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'My Projects', 'icon' => 'folder', 'url' => '/projects'],
+    ];
+}
+// Client
+elseif ($userRole === ROLE_CLIENT) {
+    $menuItems = [
+        ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
+        ['title' => 'Invoices', 'icon' => 'receipt', 'url' => '/accounting/invoices'],
+        ['title' => 'Properties', 'icon' => 'building', 'url' => '/properties'],
     ];
 }
 // Default/Staff

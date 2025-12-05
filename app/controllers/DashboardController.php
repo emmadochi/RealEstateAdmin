@@ -79,6 +79,7 @@ class DashboardController extends BaseController
             ROLE_HEAD_MEDIA, ROLE_MEDIA => 'dashboard/media',
             ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING => 'dashboard/accounting',
             ROLE_HEAD_FIELD, ROLE_FIELD => 'dashboard/field',
+            ROLE_CLIENT => 'dashboard/client',
             default => 'dashboard/default'
         };
     }

@@ -140,6 +140,16 @@ $router->post('/proposals/{id}/approve', 'ProposalController@approve', [AuthMidd
 $router->post('/proposals/{id}/reject', 'ProposalController@reject', [AuthMiddleware::class]);
 $router->delete('/proposals/{id}', 'ProposalController@delete', [AuthMiddleware::class]);
 
+// Office Documents routes
+$router->get('/office-documents', 'OfficeDocumentController@index', [AuthMiddleware::class]);
+$router->get('/office-documents/create', 'OfficeDocumentController@create', [AuthMiddleware::class]);
+$router->post('/office-documents', 'OfficeDocumentController@store', [AuthMiddleware::class]);
+$router->get('/office-documents/{id}/preview', 'OfficeDocumentController@preview', [AuthMiddleware::class]);
+$router->get('/office-documents/{id}/download', 'OfficeDocumentController@download', [AuthMiddleware::class]);
+
+// Activity Logs routes
+$router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
+
 // 404 handler
 $router->notFound(function() {
     http_response_code(404);

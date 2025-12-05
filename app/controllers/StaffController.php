@@ -29,7 +29,14 @@ class StaffController extends BaseController
     public function __construct()
     {
         parent::__construct();
-        $this->requireAuth();
+        // Allow Admin and all Heads to manage/view staff
+        $this->requireRole([
+            ROLE_ADMIN,
+            ROLE_HEAD_MARKETER,
+            ROLE_HEAD_MEDIA,
+            ROLE_HEAD_ACCOUNTING,
+            ROLE_HEAD_FIELD
+        ]);
 
         $this->taskModel = new StaffTask();
         $this->activityLog = new ActivityLog();
@@ -51,6 +58,10 @@ class StaffController extends BaseController
         // Build query conditions
         $conditions = [];
         $params = [];
+
+        $currentUser = $this->getUser();
+        $currentRole = $currentUser['role'] ?? '';
+        $currentUnit = $currentUser['unit'] ?? null;
         
         if ($role) {
             $conditions[] = "role = ?";
@@ -73,6 +84,12 @@ class StaffController extends BaseController
             $params[] = "%{$search}%";
         }
         
+        // Heads can only see their unit; admin sees all
+        if ($currentRole !== ROLE_ADMIN && $currentUnit) {
+            $conditions[] = "unit = ?";
+            $params[] = $currentUnit;
+        }
+
         $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
         
         // Get all staff
@@ -82,7 +99,11 @@ class StaffController extends BaseController
         
         // Get roles and units for filters
         $roles = $db->fetchAll("SELECT DISTINCT role_name FROM roles");
-        $units = $db->fetchAll("SELECT DISTINCT unit_name FROM units");
+        if ($currentRole === ROLE_ADMIN) {
+            $units = $db->fetchAll("SELECT DISTINCT unit_name FROM units");
+        } else {
+            $units = $currentUnit ? [['unit_name' => $currentUnit]] : [];
+        }
         
         // Get stats
         $totalStaff = count($staff);
@@ -143,6 +164,9 @@ class StaffController extends BaseController
      */
     public function create(): void
     {
+        // Only admin can create staff
+        $this->requireRole([ROLE_ADMIN]);
+
         $db = \App\Core\Database::getInstance();
         $roles = $db->fetchAll("SELECT DISTINCT role_name FROM roles ORDER BY role_name ASC");
         $units = $db->fetchAll("SELECT DISTINCT unit_name FROM units ORDER BY unit_name ASC");
@@ -159,6 +183,9 @@ class StaffController extends BaseController
      */
     public function store(): void
     {
+        // Only admin can create staff
+        $this->requireRole([ROLE_ADMIN]);
+
         // CSRF protection
         if (!$this->validateCsrf()) {
             $this->setFlash('error', 'Invalid security token.');
