@@ -32,7 +32,8 @@ class AccountingController extends BaseController
     {
         parent::__construct();
         $this->requireAuth();
-        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+        // Allow clients to view their own invoices/payments; creation/edit remains restricted in methods
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING, ROLE_CLIENT]);
 
         $this->invoiceModel = new Invoice();
         $this->paymentModel = new Payment();
@@ -47,6 +48,8 @@ class AccountingController extends BaseController
      */
     public function invoices(): void
     {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
         $status = $this->input('status');
         $search = $this->input('search');
         $clientId = $this->input('client_id');
@@ -66,7 +69,11 @@ class AccountingController extends BaseController
             $params[] = $status;
         }
 
-        if (!empty($clientId)) {
+        if ($userRole === ROLE_CLIENT) {
+            // Force client scope to self
+            $sql .= " AND i.client_id = ?";
+            $params[] = $user['id'];
+        } elseif (!empty($clientId)) {
             $sql .= " AND i.client_id = ?";
             $params[] = $clientId;
         }
@@ -104,6 +111,8 @@ class AccountingController extends BaseController
      */
     public function createInvoice(): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         $clients = $this->userModel->getByRole(ROLE_CLIENT);
         $properties = $this->propertyModel->findAll([], 'created_at DESC');
 
@@ -184,6 +193,8 @@ class AccountingController extends BaseController
      */
     public function editInvoice(int $invoiceId): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         $invoice = $this->invoiceModel->find($invoiceId);
         if (!$invoice) {
             $this->setFlash('error', 'Invoice not found.');
@@ -208,6 +219,8 @@ class AccountingController extends BaseController
      */
     public function updateInvoice(int $invoiceId): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         if (!$this->validateCsrf()) {
             $this->setFlash('error', 'Invalid security token.');
             $this->redirect("/accounting/invoices/{$invoiceId}/edit");
@@ -272,6 +285,8 @@ class AccountingController extends BaseController
      */
     public function deleteInvoice(int $invoiceId): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         if (!$this->validateCsrf()) {
             $this->setFlash('error', 'Invalid security token.');
             $this->redirect('/accounting/invoices');
@@ -310,6 +325,16 @@ class AccountingController extends BaseController
      */
     public function payments(): void
     {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
+
+        $params = [];
+        $where = '';
+        if ($userRole === ROLE_CLIENT) {
+            $where = "WHERE i.client_id = ?";
+            $params[] = $user['id'];
+        }
+
         $sql = "SELECT p.*, 
                        i.invoice_number, 
                        i.client_id,
@@ -319,9 +344,10 @@ class AccountingController extends BaseController
                 LEFT JOIN invoices i ON p.invoice_id = i.invoice_id
                 LEFT JOIN users u ON i.client_id = u.id
                 LEFT JOIN users ru ON p.recorded_by = ru.id
+                {$where}
                 ORDER BY p.payment_date DESC";
 
-        $payments = $this->db->fetchAll($sql);
+        $payments = $this->db->fetchAll($sql, $params);
         $this->render('accounting/payments', [
             'pageTitle' => 'Payments',
             'payments' => $payments,
@@ -333,6 +359,8 @@ class AccountingController extends BaseController
      */
     public function recordPaymentForm(): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         $invoiceId = $this->input('invoice_id');
         $invoices = $this->invoiceModel->findAll([], 'created_at DESC');
 
@@ -353,6 +381,8 @@ class AccountingController extends BaseController
      */
     public function storePayment(): void
     {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
         if (!$this->validateCsrf()) {
             $this->setFlash('error', 'Invalid security token.');
             $this->redirect('/accounting/payments/create');
@@ -429,6 +459,15 @@ class AccountingController extends BaseController
      */
     public function receipts(): void
     {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
+        $params = [];
+        $where = '';
+        if ($userRole === ROLE_CLIENT) {
+            $where = "WHERE i.client_id = ?";
+            $params[] = $user['id'];
+        }
+
         $sql = "SELECT p.*, 
                        i.invoice_number,
                        u.full_name AS client_name,
@@ -436,9 +475,10 @@ class AccountingController extends BaseController
                 FROM payments p
                 LEFT JOIN invoices i ON p.invoice_id = i.invoice_id
                 LEFT JOIN users u ON i.client_id = u.id
+                {$where}
                 ORDER BY p.created_at DESC";
 
-        $receipts = $this->db->fetchAll($sql);
+        $receipts = $this->db->fetchAll($sql, $params);
 
         $this->render('accounting/receipts', [
             'pageTitle' => 'Receipts',
@@ -451,6 +491,9 @@ class AccountingController extends BaseController
      */
     public function downloadReceipt(int $paymentId): void
     {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
+
         $sql = "SELECT p.*, 
                        i.invoice_number, 
                        i.total_amount,
@@ -469,6 +512,13 @@ class AccountingController extends BaseController
         $payment = $this->db->fetch($sql, [$paymentId]);
         if (!$payment) {
             $this->setFlash('error', 'Receipt not found.');
+            $this->redirect('/accounting/receipts');
+            return;
+        }
+
+        // If client, ensure the receipt belongs to them
+        if ($userRole === ROLE_CLIENT && (int)$payment['client_id'] !== (int)$user['id']) {
+            $this->setFlash('error', 'You do not have permission to view this receipt.');
             $this->redirect('/accounting/receipts');
             return;
         }
