@@ -319,6 +319,9 @@
         <?php endforeach; ?>
     <?php endif; ?>
     
+    <!-- Loading States Utility -->
+    <script src="<?php echo asset_url('js/loading.js'); ?>"></script>
+    
     <!-- Custom JS -->
     <script src="<?php echo asset_url('js/main.js'); ?>"></script>
     
@@ -592,6 +595,12 @@
         })();
     </script>
     
+    <!-- Loading States Utility -->
+    <script src="<?php echo asset_url('js/loading.js'); ?>"></script>
+    
+    <!-- Main JavaScript -->
+    <script src="<?php echo asset_url('js/main.js'); ?>"></script>
+    
     <!-- Hide page loader after scripts load -->
     <script>
         // Hide page loader when everything is loaded
@@ -617,5 +626,81 @@
             }
         })();
     </script>
+    
+    <!-- Mobile Responsiveness Enhancements -->
+    <style>
+        /* Mobile-first responsive improvements */
+        @media (max-width: 768px) {
+            .card {
+                margin-bottom: 1rem;
+            }
+            .table-responsive {
+                font-size: 0.875rem;
+            }
+            .btn-group {
+                display: flex;
+                flex-direction: column;
+            }
+            .btn-group .btn {
+                margin-bottom: 0.25rem;
+            }
+            .pagination {
+                flex-wrap: wrap;
+            }
+            .pagination .page-item {
+                margin-bottom: 0.25rem;
+            }
+            /* Improve form inputs on mobile */
+            input[type="text"],
+            input[type="email"],
+            input[type="password"],
+            input[type="number"],
+            input[type="date"],
+            select,
+            textarea {
+                font-size: 16px; /* Prevents zoom on iOS */
+            }
+        }
+        
+        /* Consistent spacing */
+        .mb-section {
+            margin-bottom: 2rem;
+        }
+        
+        /* Loading state improvements */
+        .spinner-border-sm {
+            width: 1rem;
+            height: 1rem;
+            border-width: 0.15em;
+        }
+        
+        /* Consistent button styles */
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        /* Card hover effects */
+        .card {
+            transition: box-shadow 0.2s ease-in-out;
+        }
+        
+        .card:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        /* Smooth transitions */
+        * {
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+    </style>
 </body>
 </html>
