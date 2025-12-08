@@ -35,3 +35,4 @@ function down_007_create_filter_presets_table()
     $connection->query($sql);
 }
 
+

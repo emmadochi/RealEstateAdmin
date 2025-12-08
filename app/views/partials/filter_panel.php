@@ -202,10 +202,16 @@ $filterId = 'filter-panel-' . ($module ?: 'default');
     </div>
 </div>
 
+<?php
+// Get base URL for API calls
+$config = require __DIR__ . '/../../config/config.php';
+$baseUrl = rtrim($config['base_url'] ?? '', '/');
+?>
 <script>
 (function() {
     const filterId = '<?php echo $filterId; ?>';
     const module = '<?php echo htmlspecialchars($module); ?>';
+    const baseUrl = '<?php echo htmlspecialchars($baseUrl); ?>';
     
     // Load preset
     const presetSelect = document.getElementById('preset-select-' + filterId);
@@ -257,7 +263,6 @@ $filterId = 'filter-panel-' . ($module ?: 'default');
         }
         
         // Submit to save preset
-        const baseUrl = '<?php echo rtrim((require __DIR__ . "/../../config/config.php")["base_url"] ?? "", "/"); ?>';
         fetch(baseUrl + '/api/filter-presets/save', {
             method: 'POST',
             headers: {
