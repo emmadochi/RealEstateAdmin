@@ -12,9 +12,11 @@ use App\Models\Property;
 use App\Models\PropertyImage;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Models\FilterPreset;
 use App\Utilities\Validator;
 use App\Utilities\FileUpload;
 use App\Utilities\Security;
+use App\Utilities\FilterBuilder;
 
 class PropertyController extends BaseController
 {
@@ -41,52 +43,117 @@ class PropertyController extends BaseController
         $user = $this->getUser();
         $userRole = $user['role'] ?? '';
 
-        // Get filters
-        $status = $this->input('status');
-        $search = $this->input('search');
-        $marketerId = $this->input('marketer_id');
+        // Get all filter parameters
+        $filters = [
+            'status' => $this->input('status'),
+            'search' => $this->input('search'),
+            'marketer_id' => $this->input('marketer_id'),
+            'type' => $this->input('type'),
+            'price_min' => $this->input('price_min'),
+            'price_max' => $this->input('price_max'),
+            'date_from' => $this->input('date_from'),
+            'date_to' => $this->input('date_to'),
+        ];
 
-        // Build query conditions
-        $conditions = [];
-        if ($status) {
-            $conditions['status'] = $status;
-        }
-        if ($marketerId) {
-            $conditions['assigned_to'] = $marketerId;
-        }
+        $db = \App\Core\Database::getInstance();
+        $filterBuilder = new FilterBuilder();
 
-        // Get properties based on role
+        // Role-based base query
         if ($userRole === ROLE_MARKETER) {
-            // Marketers see only their assigned properties
-            $properties = $this->propertyModel->findByMarketer($user['id']);
-        } elseif ($userRole === ROLE_HEAD_MARKETER) {
-            // Head sees all marketing properties
-            $properties = $this->propertyModel->findAll($conditions, 'created_at DESC');
+            $filterBuilder->where('assigned_to', $user['id']);
         } elseif ($userRole === ROLE_CLIENT) {
             // Clients see only properties linked to their invoices
-            $db = \App\Core\Database::getInstance();
             $sql = "SELECT DISTINCT p.* 
                     FROM properties p
                     INNER JOIN invoices i ON p.property_id = i.property_id
-                    WHERE i.client_id = ?
-                    ORDER BY p.created_at DESC";
-            $properties = $db->fetchAll($sql, [$user['id']]);
+                    WHERE i.client_id = ?";
+            $params = [$user['id']];
+            
+            // Apply additional filters
+            if ($filters['status']) {
+                $sql .= " AND p.status = ?";
+                $params[] = $filters['status'];
+            }
+            
+            if ($filters['search']) {
+                $sql .= " AND (p.title LIKE ? OR p.description LIKE ? OR p.location LIKE ?)";
+                $searchTerm = "%{$filters['search']}%";
+                $params[] = $searchTerm;
+                $params[] = $searchTerm;
+                $params[] = $searchTerm;
+            }
+            
+            $sql .= " ORDER BY p.created_at DESC";
+            $properties = $db->fetchAll($sql, $params);
         } else {
-            // Admin and others see all
-            $properties = $this->propertyModel->findAll($conditions, 'created_at DESC');
-        }
+            // Build SQL query with filters
+            $sql = "SELECT p.* FROM properties p";
+            $params = [];
 
-        // Apply search if provided
-        if ($search) {
-            $properties = array_filter($properties, function($property) use ($search) {
-                return stripos($property['title'], $search) !== false 
-                    || stripos($property['description'], $search) !== false
-                    || stripos($property['location'], $search) !== false;
-            });
+            // Apply filters
+            if ($filters['status']) {
+                $filterBuilder->where('status', $filters['status'], '=', 'p');
+            }
+            
+            if ($filters['marketer_id']) {
+                $filterBuilder->where('assigned_to', $filters['marketer_id'], '=', 'p');
+            }
+            
+            if ($filters['type']) {
+                $filterBuilder->where('type', $filters['type'], '=', 'p');
+            }
+            
+            if ($filters['price_min'] || $filters['price_max']) {
+                if ($filters['price_min'] && $filters['price_max']) {
+                    $filterBuilder->where('price', [(float)$filters['price_min'], (float)$filters['price_max']], 'BETWEEN', 'p');
+                } elseif ($filters['price_min']) {
+                    $filterBuilder->where('price', (float)$filters['price_min'], '>=', 'p');
+                } elseif ($filters['price_max']) {
+                    $filterBuilder->where('price', (float)$filters['price_max'], '<=', 'p');
+                }
+            }
+            
+            if ($filters['date_from'] || $filters['date_to']) {
+                if ($filters['date_from'] && $filters['date_to']) {
+                    $filterBuilder->where('created_at', [$filters['date_from'], $filters['date_to']], 'BETWEEN', 'p');
+                } elseif ($filters['date_from']) {
+                    $filterBuilder->where('created_at', $filters['date_from'], '>=', 'p');
+                } elseif ($filters['date_to']) {
+                    $filterBuilder->where('created_at', $filters['date_to'], '<=', 'p');
+                }
+            }
+            
+            if ($filters['search']) {
+                $filterBuilder->orWhere(function($subBuilder) use ($filters) {
+                    $subBuilder->where('title', $filters['search'], 'LIKE', 'p');
+                    $subBuilder->where('description', $filters['search'], 'LIKE', 'p');
+                    $subBuilder->where('location', $filters['search'], 'LIKE', 'p');
+                });
+            }
+
+            $filterBuilder->orderBy('p.created_at', 'DESC');
+            $queryParts = $filterBuilder->build();
+            
+            $sql .= ' ' . $queryParts['joins'];
+            $sql .= ' ' . $queryParts['where'];
+            $sql .= ' ' . $queryParts['orderBy'];
+            
+            $properties = $db->fetchAll($sql, $queryParts['params']);
         }
 
         // Get marketers for filter dropdown
         $marketers = $this->userModel->getByRole(ROLE_MARKETER);
+        
+        // Get property types for filter
+        $propertyTypes = $db->fetchAll("SELECT DISTINCT type FROM properties WHERE type IS NOT NULL AND type != '' ORDER BY type");
+        $typeOptions = ['' => 'All Types'];
+        foreach ($propertyTypes as $pt) {
+            $typeOptions[$pt['type']] = ucfirst($pt['type']);
+        }
+
+        // Get filter presets
+        $presetModel = new FilterPreset();
+        $presets = $presetModel->getUserPresets($user['id'], 'properties');
 
         // Format data for display (keep price as numeric for view to format)
         $tableData = [];
@@ -102,15 +169,75 @@ class PropertyController extends BaseController
             ];
         }
 
+        // Prepare filter configuration
+        $filterConfig = [
+            'module' => 'properties',
+            'fields' => [
+                'search' => [
+                    'type' => 'text',
+                    'placeholder' => 'Search by title, description, or location...',
+                    'label' => 'Search',
+                    'col' => 'col-md-3'
+                ],
+                'status' => [
+                    'type' => 'select',
+                    'options' => [
+                        '' => 'All Statuses',
+                        'pending' => 'Pending',
+                        'approved' => 'Approved',
+                        'sold' => 'Sold',
+                        'rented' => 'Rented',
+                        'archived' => 'Archived'
+                    ],
+                    'label' => 'Status',
+                    'col' => 'col-md-2'
+                ],
+                'type' => [
+                    'type' => 'select',
+                    'options' => $typeOptions,
+                    'label' => 'Property Type',
+                    'col' => 'col-md-2'
+                ],
+                'marketer_id' => [
+                    'type' => 'select',
+                    'options' => array_merge(['' => 'All Marketers'], array_column($marketers, 'full_name', 'id')),
+                    'label' => 'Assigned To',
+                    'col' => 'col-md-2'
+                ],
+                'price_min' => [
+                    'type' => 'number',
+                    'placeholder' => 'Min Price',
+                    'label' => 'Price Range',
+                    'col' => 'col-md-2'
+                ],
+                'price_max' => [
+                    'type' => 'number',
+                    'placeholder' => 'Max Price',
+                    'label' => '',
+                    'col' => 'col-md-2'
+                ],
+                'date_from' => [
+                    'type' => 'date',
+                    'label' => 'Date From',
+                    'col' => 'col-md-2'
+                ],
+                'date_to' => [
+                    'type' => 'date',
+                    'label' => 'Date To',
+                    'col' => 'col-md-2'
+                ]
+            ],
+            'currentFilters' => array_filter($filters),
+            'presets' => $presets,
+            'showAdvanced' => !empty(array_filter($filters))
+        ];
+
         $this->render('properties/index', [
             'pageTitle' => 'Properties',
             'properties' => $tableData,
             'marketers' => $marketers,
-            'currentFilters' => [
-                'status' => $status,
-                'search' => $search,
-                'marketer_id' => $marketerId
-            ]
+            'currentFilters' => array_filter($filters),
+            'filterConfig' => $filterConfig
         ]);
     }
 

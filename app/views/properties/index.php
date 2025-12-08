@@ -6,95 +6,10 @@ $headerActions = [
 ];
 ?>
 
-<!-- Filters -->
-<div class="row clearfix">
-    <div class="col-lg-12 col-md-12 col-sm-12">
-        <div class="card">
-            <div class="header">
-                <h2><strong>Filter</strong> Properties</h2>
-                <ul class="header-dropdown">
-                    <li class="remove">
-                        <a role="button" class="boxs-close"><i class="zmdi zmdi-close"></i></a>
-                    </li>
-                </ul>
-            </div>
-            <div class="body">
-                <form method="GET" action="<?php echo route_url('/properties'); ?>">
-                    <div class="row clearfix">
-                        <div class="col-md-3">
-                            <?php
-                            partial('components/forms/form-field', [
-                                'label' => 'Search',
-                                'name' => 'search',
-                                'type' => 'text',
-                                'value' => $currentFilters['search'] ?? '',
-                                'placeholder' => 'Search properties...',
-                                'icon' => 'search'
-                            ]);
-                            ?>
-                        </div>
-                        <div class="col-md-3">
-                            <?php
-                            $statusOptions = [
-                                '' => 'All Statuses',
-                                'available' => 'Available',
-                                'coming_soon' => 'Coming Soon',
-                                'listed' => 'Listed',
-                                'under_offer' => 'Under Offer',
-                                'negotiating' => 'Negotiating',
-                                'reserved' => 'Reserved',
-                                'pending' => 'Pending',
-                                'pending_approval' => 'Pending Approval',
-                                'sold' => 'Sold',
-                                'rented' => 'Rented',
-                                'withheld' => 'Withheld',
-                                'maintenance' => 'Maintenance',
-                                'unlisted' => 'Unlisted',
-                                'off_market' => 'Off Market'
-                            ];
-                            partial('components/forms/select-group', [
-                                'label' => 'Status',
-                                'name' => 'status',
-                                'options' => $statusOptions,
-                                'value' => $currentFilters['status'] ?? '',
-                                'icon' => 'flag'
-                            ]);
-                            ?>
-                        </div>
-                        <?php if (isset($marketers) && !empty($marketers)): ?>
-                        <div class="col-md-3">
-                            <?php
-                            $marketerOptions = ['' => 'All Marketers'];
-                            foreach ($marketers as $marketer) {
-                                $marketerOptions[$marketer['id']] = $marketer['full_name'];
-                            }
-                            partial('components/forms/select-group', [
-                                'label' => 'Marketer',
-                                'name' => 'marketer_id',
-                                'options' => $marketerOptions,
-                                'value' => $currentFilters['marketer_id'] ?? '',
-                                'icon' => 'account'
-                            ]);
-                            ?>
-                        </div>
-                        <?php endif; ?>
-                        <div class="col-md-3">
-                            <label>&nbsp;</label>
-                            <div class="form-group">
-                                <button type="submit" class="btn btn-primary btn-block">
-                                    <i class="zmdi zmdi-filter-list"></i> Filter
-                                </button>
-                                <a href="<?php echo route_url('/properties'); ?>" class="btn btn-default btn-block">
-                                    <i class="zmdi zmdi-close"></i> Clear
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- Advanced Filters -->
+<?php if (isset($filterConfig)): ?>
+    <?php partial('partials/filter_panel', ['filterConfig' => $filterConfig]); ?>
+<?php endif; ?>
 
 <!-- Properties Table -->
 <div class="row clearfix">

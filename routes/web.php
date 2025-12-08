@@ -156,6 +156,12 @@ $router->get('/reports/export/excel', 'ReportsController@exportExcel', [AuthMidd
 // Activity Logs routes
 $router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
 
+// Filter Preset API routes
+$router->post('/api/filter-presets/save', 'FilterPresetController@save', [AuthMiddleware::class]);
+$router->get('/api/filter-presets/load', 'FilterPresetController@load', [AuthMiddleware::class]);
+$router->delete('/api/filter-presets/delete', 'FilterPresetController@delete', [AuthMiddleware::class]);
+$router->get('/api/filter-presets/list', 'FilterPresetController@list', [AuthMiddleware::class]);
+
 // 404 handler
 $router->notFound(function() {
     http_response_code(404);
