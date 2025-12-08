@@ -53,6 +53,11 @@ class ActivityLogController extends BaseController
         $dateFrom = $this->input('date_from');
         $dateTo = $this->input('date_to');
         $search = $this->input('search');
+        
+        // Pagination
+        $page = max(1, (int) $this->input('page', 1));
+        $perPage = 50; // Records per page
+        $offset = ($page - 1) * $perPage;
 
         // Build query
         $db = \App\Core\Database::getInstance();
@@ -96,13 +101,25 @@ class ActivityLogController extends BaseController
 
         $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
 
+        // Get total count for pagination
+        $countSql = "SELECT COUNT(*) as total 
+                     FROM activity_logs al
+                     LEFT JOIN users u ON al.user_id = u.id
+                     {$whereClause}";
+        $totalResult = $db->fetch($countSql, $params);
+        $totalRecords = (int) ($totalResult['total'] ?? 0);
+        $totalPages = max(1, ceil($totalRecords / $perPage));
+
+        // Get paginated logs
         $sql = "SELECT al.*, u.full_name, u.email, u.role, u.unit 
                 FROM activity_logs al
                 LEFT JOIN users u ON al.user_id = u.id
                 {$whereClause}
                 ORDER BY al.created_at DESC
-                LIMIT 500";
-
+                LIMIT ? OFFSET ?";
+        
+        $params[] = $perPage;
+        $params[] = $offset;
         $logs = $db->fetchAll($sql, $params);
 
         // Get users for filter dropdown (only unit users for heads)
@@ -127,6 +144,14 @@ class ActivityLogController extends BaseController
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
                 'search' => $search
+            ],
+            'pagination' => [
+                'current_page' => $page,
+                'total_pages' => $totalPages,
+                'total_records' => $totalRecords,
+                'per_page' => $perPage,
+                'has_prev' => $page > 1,
+                'has_next' => $page < $totalPages,
             ]
         ]);
     }

@@ -145,6 +145,77 @@ $pageSubtitle = 'System activity and audit trail';
                     </tbody>
                 </table>
             </div>
+            
+            <!-- Pagination -->
+            <?php if (isset($pagination) && $pagination['total_pages'] > 1): ?>
+                <nav aria-label="Activity logs pagination" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        <!-- Previous Button -->
+                        <li class="page-item <?php echo !$pagination['has_prev'] ? 'disabled' : ''; ?>">
+                            <?php if ($pagination['has_prev']): ?>
+                                <a class="page-link" href="<?php echo route_url('/activity-logs?' . http_build_query(array_merge($currentFilters, ['page' => $pagination['current_page'] - 1]))); ?>">
+                                    <i class="zmdi zmdi-chevron-left"></i> Previous
+                                </a>
+                            <?php else: ?>
+                                <span class="page-link"><i class="zmdi zmdi-chevron-left"></i> Previous</span>
+                            <?php endif; ?>
+                        </li>
+                        
+                        <!-- Page Numbers -->
+                        <?php
+                        $currentPage = $pagination['current_page'];
+                        $totalPages = $pagination['total_pages'];
+                        $startPage = max(1, $currentPage - 2);
+                        $endPage = min($totalPages, $currentPage + 2);
+                        
+                        if ($startPage > 1): ?>
+                            <li class="page-item">
+                                <a class="page-link" href="<?php echo route_url('/activity-logs?' . http_build_query(array_merge($currentFilters, ['page' => 1]))); ?>">1</a>
+                            </li>
+                            <?php if ($startPage > 2): ?>
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                        
+                        <?php for ($i = $startPage; $i <= $endPage; $i++): ?>
+                            <li class="page-item <?php echo $i === $currentPage ? 'active' : ''; ?>">
+                                <a class="page-link" href="<?php echo route_url('/activity-logs?' . http_build_query(array_merge($currentFilters, ['page' => $i]))); ?>">
+                                    <?php echo $i; ?>
+                                </a>
+                            </li>
+                        <?php endfor; ?>
+                        
+                        <?php if ($endPage < $totalPages): ?>
+                            <?php if ($endPage < $totalPages - 1): ?>
+                                <li class="page-item disabled"><span class="page-link">...</span></li>
+                            <?php endif; ?>
+                            <li class="page-item">
+                                <a class="page-link" href="<?php echo route_url('/activity-logs?' . http_build_query(array_merge($currentFilters, ['page' => $totalPages]))); ?>">
+                                    <?php echo $totalPages; ?>
+                                </a>
+                            </li>
+                        <?php endif; ?>
+                        
+                        <!-- Next Button -->
+                        <li class="page-item <?php echo !$pagination['has_next'] ? 'disabled' : ''; ?>">
+                            <?php if ($pagination['has_next']): ?>
+                                <a class="page-link" href="<?php echo route_url('/activity-logs?' . http_build_query(array_merge($currentFilters, ['page' => $pagination['current_page'] + 1]))); ?>">
+                                    Next <i class="zmdi zmdi-chevron-right"></i>
+                                </a>
+                            <?php else: ?>
+                                <span class="page-link">Next <i class="zmdi zmdi-chevron-right"></i></span>
+                            <?php endif; ?>
+                        </li>
+                    </ul>
+                </nav>
+                
+                <!-- Pagination Info -->
+                <div class="text-center text-muted mt-2">
+                    Showing <?php echo (($pagination['current_page'] - 1) * $pagination['per_page']) + 1; ?> 
+                    to <?php echo min($pagination['current_page'] * $pagination['per_page'], $pagination['total_records']); ?> 
+                    of <?php echo number_format($pagination['total_records']); ?> records
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>
