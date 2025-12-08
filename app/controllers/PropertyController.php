@@ -62,6 +62,15 @@ class PropertyController extends BaseController
         } elseif ($userRole === ROLE_HEAD_MARKETER) {
             // Head sees all marketing properties
             $properties = $this->propertyModel->findAll($conditions, 'created_at DESC');
+        } elseif ($userRole === ROLE_CLIENT) {
+            // Clients see only properties linked to their invoices
+            $db = \App\Core\Database::getInstance();
+            $sql = "SELECT DISTINCT p.* 
+                    FROM properties p
+                    INNER JOIN invoices i ON p.property_id = i.property_id
+                    WHERE i.client_id = ?
+                    ORDER BY p.created_at DESC";
+            $properties = $db->fetchAll($sql, [$user['id']]);
         } else {
             // Admin and others see all
             $properties = $this->propertyModel->findAll($conditions, 'created_at DESC');

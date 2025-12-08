@@ -45,6 +45,9 @@ class Dashboard extends BaseModel
             case ROLE_FIELD:
                 $stats = $this->getFieldStats($role);
                 break;
+            case ROLE_CLIENT:
+                $stats = $this->getClientStats();
+                break;
             default:
                 $stats = $this->getDefaultStats();
         }
@@ -181,6 +184,50 @@ class Dashboard extends BaseModel
                 'completed_projects' => $db->fetch("SELECT COUNT(*) as total FROM projects WHERE assigned_to = ? AND progress = 100", [$userId])['total'] ?? 0,
             ];
         }
+    }
+
+    /**
+     * Get client statistics
+     * 
+     * @param string $role
+     * @return array
+     */
+    private function getClientStats(): array
+    {
+        $db = Database::getInstance();
+        $session = \App\Core\SessionManager::getInstance();
+        $user = $session->get('user');
+        $userId = $user['id'] ?? null;
+
+        if (!$userId) {
+            return [];
+        }
+
+        return [
+            'total_invoices' => $db->fetch("SELECT COUNT(*) as total FROM invoices WHERE client_id = ?", [$userId])['total'] ?? 0,
+            'pending_invoices' => $db->fetch("SELECT COUNT(*) as total FROM invoices WHERE client_id = ? AND status = 'pending'", [$userId])['total'] ?? 0,
+            'overdue_invoices' => $db->fetch("SELECT COUNT(*) as total FROM invoices WHERE client_id = ? AND status = 'overdue'", [$userId])['total'] ?? 0,
+            'total_paid' => $db->fetch(
+                "SELECT COALESCE(SUM(p.amount), 0) as total FROM payments p 
+                 INNER JOIN invoices i ON p.invoice_id = i.invoice_id 
+                 WHERE i.client_id = ?",
+                [$userId]
+            )['total'] ?? 0,
+            'outstanding_balance' => $db->fetch(
+                "SELECT COALESCE(SUM(i.amount + i.tax - COALESCE(p.paid, 0)), 0) as total 
+                 FROM invoices i 
+                 LEFT JOIN (SELECT invoice_id, SUM(amount) as paid FROM payments GROUP BY invoice_id) p ON i.invoice_id = p.invoice_id
+                 WHERE i.client_id = ? AND i.status IN ('pending', 'overdue')",
+                [$userId]
+            )['total'] ?? 0,
+            'assigned_properties' => $db->fetch(
+                "SELECT COUNT(DISTINCT p.property_id) as total 
+                 FROM properties p
+                 INNER JOIN invoices i ON p.property_id = i.property_id
+                 WHERE i.client_id = ?",
+                [$userId]
+            )['total'] ?? 0,
+        ];
     }
 
     /**
