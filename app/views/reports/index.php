@@ -24,6 +24,30 @@ $section = $sections[$role] ?? 'General';
             <h2 class="mb-0">Reports</h2>
             <p class="text-muted">Role: <?php echo htmlspecialchars($roleLabel); ?> — <?php echo htmlspecialchars($section); ?> reports overview.</p>
         </div>
+        <div>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="zmdi zmdi-download"></i> Export
+                </button>
+                <ul class="dropdown-menu">
+                    <li>
+                        <a class="dropdown-item" href="<?php echo route_url('/reports/export/pdf?' . http_build_query($filters)); ?>">
+                            <i class="zmdi zmdi-file-pdf"></i> Export as PDF
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="<?php echo route_url('/reports/export/csv?' . http_build_query($filters)); ?>">
+                            <i class="zmdi zmdi-file-text"></i> Export as CSV
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="<?php echo route_url('/reports/export/excel?' . http_build_query($filters)); ?>">
+                            <i class="zmdi zmdi-file"></i> Export as Excel
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
 

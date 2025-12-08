@@ -16,6 +16,8 @@ use App\Models\Property;
 use App\Models\Project;
 use App\Models\MediaRequest;
 use App\Models\SiteReport;
+use App\Utilities\PDFGenerator;
+use App\Utilities\CSVProcessor;
 
 class ReportsController extends BaseController
 {
@@ -521,6 +523,281 @@ class ReportsController extends BaseController
             'months' => $months,
             'data' => $data,
         ];
+    }
+
+    /**
+     * Export reports as PDF.
+     */
+    public function exportPDF(): void
+    {
+        $user = $this->getUser();
+        $role = $user['role'] ?? 'staff';
+        $userId = $user['id'] ?? null;
+        $userUnit = $user['unit'] ?? null;
+
+        // Get date range filters
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        // Get role-specific statistics
+        $stats = $this->getRoleStats($role, $userId, $userUnit, $startDate, $endDate);
+        $trends = $this->getTrendData($role, $userId, $userUnit);
+
+        $roleLabel = ucfirst(str_replace('_', ' ', $role));
+        $sections = [
+            ROLE_ADMIN => 'System-wide',
+            ROLE_HEAD_MARKETER => 'Marketing',
+            ROLE_MARKETER => 'Marketing',
+            ROLE_HEAD_MEDIA => 'Media',
+            ROLE_MEDIA => 'Media',
+            ROLE_HEAD_ACCOUNTING => 'Accounting',
+            ROLE_ACCOUNTING => 'Accounting',
+            ROLE_HEAD_FIELD => 'Field / Projects',
+            ROLE_FIELD => 'Field / Projects',
+            ROLE_CLIENT => 'Client',
+        ];
+        $section = $sections[$role] ?? 'General';
+
+        $filename = 'reports_' . strtolower(str_replace(' ', '_', $roleLabel)) . '_' . date('Y-m-d') . '.pdf';
+
+        $pdfGenerator = new PDFGenerator();
+        $pdfGenerator->renderView('reports/pdf', [
+            'role' => $role,
+            'roleLabel' => $roleLabel,
+            'section' => $section,
+            'stats' => $stats,
+            'trends' => $trends,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'generatedAt' => date('Y-m-d H:i:s'),
+        ], $filename, true);
+    }
+
+    /**
+     * Export reports as CSV.
+     */
+    public function exportCSV(): void
+    {
+        $user = $this->getUser();
+        $role = $user['role'] ?? 'staff';
+        $userId = $user['id'] ?? null;
+        $userUnit = $user['unit'] ?? null;
+
+        // Get date range filters
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        // Get role-specific statistics
+        $stats = $this->getRoleStats($role, $userId, $userUnit, $startDate, $endDate);
+        $trends = $this->getTrendData($role, $userId, $userUnit);
+
+        // Prepare CSV data
+        $exportData = [];
+        $headers = ['Metric', 'Value'];
+
+        // Add totals
+        if (isset($stats['totals'])) {
+            foreach ($stats['totals'] as $key => $value) {
+                if (is_numeric($value)) {
+                    $exportData[] = [
+                        'Metric' => ucwords(str_replace('_', ' ', $key)),
+                        'Value' => $value,
+                    ];
+                }
+            }
+        }
+
+        // Add financial data
+        if (isset($stats['financial'])) {
+            foreach ($stats['financial'] as $key => $value) {
+                $formattedValue = (strpos($key, 'revenue') !== false || strpos($key, 'paid') !== false || 
+                    strpos($key, 'invoiced') !== false || strpos($key, 'outstanding') !== false) 
+                    ? '₦' . number_format($value, 2) 
+                    : number_format($value);
+                $exportData[] = [
+                    'Metric' => ucwords(str_replace('_', ' ', $key)),
+                    'Value' => $formattedValue,
+                ];
+            }
+        }
+
+        // Add status breakdown
+        if (isset($stats['status_breakdown'])) {
+            foreach ($stats['status_breakdown'] as $key => $value) {
+                $exportData[] = [
+                    'Metric' => ucwords(str_replace('_', ' ', $key)),
+                    'Value' => $value,
+                ];
+            }
+        }
+
+        // Add trend data
+        if (!empty($trends['months']) && !empty($trends['data'])) {
+            $exportData[] = ['Metric' => '', 'Value' => '']; // Empty row
+            $exportData[] = ['Metric' => '6-Month Trends', 'Value' => ''];
+            
+            // Get trend headers from first data entry
+            $firstData = $trends['data'][0] ?? [];
+            $trendHeaders = array_keys($firstData);
+            
+            // Build trend headers array
+            $trendHeaderLabels = ['Metric' => 'Month'];
+            foreach ($trendHeaders as $header) {
+                $trendHeaderLabels[ucwords(str_replace('_', ' ', $header))] = '';
+            }
+            
+            // Add trend headers row
+            $exportData[] = $trendHeaderLabels;
+
+            // Add trend data rows
+            foreach ($trends['months'] as $index => $month) {
+                $trendRow = ['Metric' => $month];
+                foreach ($trends['data'][$index] ?? [] as $key => $value) {
+                    $formattedValue = (strpos($key, 'revenue') !== false || strpos($key, 'paid') !== false || strpos($key, 'payments') !== false)
+                        ? '₦' . number_format($value, 2)
+                        : number_format($value);
+                    $trendRow[ucwords(str_replace('_', ' ', $key))] = $formattedValue;
+                }
+                $exportData[] = $trendRow;
+            }
+            
+            // Update headers to include trend columns
+            $allHeaders = ['Metric', 'Value'];
+            foreach ($trendHeaders as $header) {
+                $allHeaders[] = ucwords(str_replace('_', ' ', $header));
+            }
+            $headers = $allHeaders;
+        }
+
+        $roleLabel = ucfirst(str_replace('_', ' ', $role));
+        $filename = 'reports_' . strtolower(str_replace(' ', '_', $roleLabel)) . '_' . date('Y-m-d') . '.csv';
+
+        // Use a more flexible export approach
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $output = fopen('php://output', 'w');
+        
+        // Write data rows (each row may have different keys)
+        foreach ($exportData as $row) {
+            // Get all unique keys from all rows for headers
+            $rowKeys = array_keys($row);
+            fputcsv($output, array_values($row));
+        }
+        
+        fclose($output);
+        exit;
+    }
+
+    /**
+     * Export reports as Excel (CSV with .xls extension).
+     */
+    public function exportExcel(): void
+    {
+        $user = $this->getUser();
+        $role = $user['role'] ?? 'staff';
+        $userId = $user['id'] ?? null;
+        $userUnit = $user['unit'] ?? null;
+
+        // Get date range filters
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        // Get role-specific statistics
+        $stats = $this->getRoleStats($role, $userId, $userUnit, $startDate, $endDate);
+        $trends = $this->getTrendData($role, $userId, $userUnit);
+
+        // Prepare Excel data (same as CSV but with .xls extension)
+        $exportData = [];
+        $headers = ['Metric', 'Value'];
+
+        // Add totals
+        if (isset($stats['totals'])) {
+            foreach ($stats['totals'] as $key => $value) {
+                if (is_numeric($value)) {
+                    $exportData[] = [
+                        'Metric' => ucwords(str_replace('_', ' ', $key)),
+                        'Value' => $value,
+                    ];
+                }
+            }
+        }
+
+        // Add financial data
+        if (isset($stats['financial'])) {
+            foreach ($stats['financial'] as $key => $value) {
+                $formattedValue = (strpos($key, 'revenue') !== false || strpos($key, 'paid') !== false || 
+                    strpos($key, 'invoiced') !== false || strpos($key, 'outstanding') !== false) 
+                    ? '₦' . number_format($value, 2) 
+                    : number_format($value);
+                $exportData[] = [
+                    'Metric' => ucwords(str_replace('_', ' ', $key)),
+                    'Value' => $formattedValue,
+                ];
+            }
+        }
+
+        // Add status breakdown
+        if (isset($stats['status_breakdown'])) {
+            foreach ($stats['status_breakdown'] as $key => $value) {
+                $exportData[] = [
+                    'Metric' => ucwords(str_replace('_', ' ', $key)),
+                    'Value' => $value,
+                ];
+            }
+        }
+
+        // Add trend data
+        if (!empty($trends['months']) && !empty($trends['data'])) {
+            $exportData[] = ['Metric' => '', 'Value' => '']; // Empty row
+            $exportData[] = ['Metric' => '6-Month Trends', 'Value' => ''];
+            
+            // Get trend headers from first data entry
+            $firstData = $trends['data'][0] ?? [];
+            $trendHeaders = array_keys($firstData);
+            
+            // Build trend headers array
+            $trendHeaderLabels = ['Metric' => 'Month'];
+            foreach ($trendHeaders as $header) {
+                $trendHeaderLabels[ucwords(str_replace('_', ' ', $header))] = '';
+            }
+            
+            // Add trend headers row
+            $exportData[] = $trendHeaderLabels;
+
+            // Add trend data rows
+            foreach ($trends['months'] as $index => $month) {
+                $trendRow = ['Metric' => $month];
+                foreach ($trends['data'][$index] ?? [] as $key => $value) {
+                    $formattedValue = (strpos($key, 'revenue') !== false || strpos($key, 'paid') !== false || strpos($key, 'payments') !== false)
+                        ? '₦' . number_format($value, 2)
+                        : number_format($value);
+                    $trendRow[ucwords(str_replace('_', ' ', $key))] = $formattedValue;
+                }
+                $exportData[] = $trendRow;
+            }
+        }
+
+        $roleLabel = ucfirst(str_replace('_', ' ', $role));
+        $filename = 'reports_' . strtolower(str_replace(' ', '_', $roleLabel)) . '_' . date('Y-m-d') . '.xls';
+
+        // Set Excel headers
+        header('Content-Type: application/vnd.ms-excel');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $output = fopen('php://output', 'w');
+        
+        // Write data rows (each row may have different keys)
+        foreach ($exportData as $row) {
+            fputcsv($output, array_values($row));
+        }
+        
+        fclose($output);
+        exit;
     }
 }
 

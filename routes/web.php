@@ -149,6 +149,9 @@ $router->get('/office-documents/{id}/download', 'OfficeDocumentController@downlo
 
 // Reports routes
 $router->get('/reports', 'ReportsController@index', [AuthMiddleware::class]);
+$router->get('/reports/export/pdf', 'ReportsController@exportPDF', [AuthMiddleware::class]);
+$router->get('/reports/export/csv', 'ReportsController@exportCSV', [AuthMiddleware::class]);
+$router->get('/reports/export/excel', 'ReportsController@exportExcel', [AuthMiddleware::class]);
 
 // Activity Logs routes
 $router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
