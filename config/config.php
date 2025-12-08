@@ -50,5 +50,10 @@ return [
         'application/csv',
         'text/plain'
     ],
+    'mail' => [
+        'from_email' => 'noreply@realestate.com',
+        'from_name' => 'Real Estate Admin Portal',
+        'log_emails' => true, // Set to false in production to actually send emails
+    ],
 ];
 

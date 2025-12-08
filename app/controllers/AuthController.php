@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\ActivityLog;
 use App\Utilities\Security;
 use App\Utilities\Validator;
+use App\Utilities\Mailer;
 use App\Core\SessionManager;
 
 class AuthController extends BaseController
@@ -188,12 +189,19 @@ class AuthController extends BaseController
             $token = Security::generateToken(32);
             $this->userModel->setPasswordResetToken($user['id'], $token, 1); // 1 hour expiry
 
-            // TODO: Send email with reset link
-            // For now, just log it
-            $resetLink = route_url("reset-password?token={$token}");
-            
-            // In production, send email here
-            error_log("Password reset link for {$email}: {$resetLink}");
+            // Send email with reset link
+            try {
+                $resetLink = route_url("reset-password?token={$token}");
+                $mailer = new Mailer();
+                $mailer->sendPasswordReset(
+                    $email,
+                    $user['full_name'] ?? 'User',
+                    $resetLink
+                );
+            } catch (\Exception $e) {
+                // Log error but don't reveal to user
+                error_log("Failed to send password reset email: " . $e->getMessage());
+            }
         }
 
         // Always show success message (security: don't reveal if email exists)

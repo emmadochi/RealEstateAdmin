@@ -13,6 +13,7 @@ use App\Models\StaffTask;
 use App\Models\ActivityLog;
 use App\Utilities\Validator;
 use App\Utilities\Security;
+use App\Utilities\Mailer;
 
 class StaffController extends BaseController
 {
@@ -256,6 +257,20 @@ class StaffController extends BaseController
             (int)$userId,
             "Created staff member: {$payload['full_name']}"
         );
+
+        // Send welcome email
+        try {
+            $mailer = new Mailer();
+            $mailer->sendWelcome(
+                $payload['email'],
+                $payload['full_name'],
+                $payload['email'],
+                null // No temporary password, they set their own
+            );
+        } catch (\Exception $e) {
+            // Log error but don't fail the operation
+            error_log("Failed to send welcome email: " . $e->getMessage());
+        }
 
         $this->setFlash('success', 'Staff member added successfully.');
         $this->redirect('/staff');
