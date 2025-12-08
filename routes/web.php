@@ -147,6 +147,9 @@ $router->post('/office-documents', 'OfficeDocumentController@store', [AuthMiddle
 $router->get('/office-documents/{id}/preview', 'OfficeDocumentController@preview', [AuthMiddleware::class]);
 $router->get('/office-documents/{id}/download', 'OfficeDocumentController@download', [AuthMiddleware::class]);
 
+// Reports routes
+$router->get('/reports', 'ReportsController@index', [AuthMiddleware::class]);
+
 // Activity Logs routes
 $router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
 

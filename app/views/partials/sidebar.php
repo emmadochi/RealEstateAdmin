@@ -39,8 +39,7 @@ if ($userRole === ROLE_ADMIN) {
         ['title' => 'Projects', 'icon' => 'folder', 'url' => '/projects'],
         ['title' => 'Staff', 'icon' => 'person-badge', 'url' => '/staff'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
-        // Global reports currently map to project site reports
-        ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/projects/reports'],
+        ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/reports'],
         ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
@@ -53,6 +52,7 @@ elseif ($userRole === ROLE_HEAD_MARKETER) {
         ['title' => 'My Team', 'icon' => 'people-fill', 'url' => '/staff'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
+        ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/reports'],
         ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
@@ -91,8 +91,7 @@ elseif ($userRole === ROLE_HEAD_ACCOUNTING) {
         ['title' => 'Receipts', 'icon' => 'file-earmark-text', 'url' => '/accounting/receipts'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
-        // Accounting reports can also reuse the global project reports list for now
-        ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/projects/reports'],
+        ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/reports'],
         ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
     ];
 }
