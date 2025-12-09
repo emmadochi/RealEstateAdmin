@@ -16,6 +16,9 @@ use App\Utilities\Validator;
 use App\Utilities\FileUpload;
 use App\Utilities\CSVProcessor;
 use App\Utilities\Security;
+use App\Utilities\AIService;
+use App\Models\LeadScore;
+use App\Models\EmailLog;
 
 class LeadController extends BaseController
 {
@@ -81,9 +84,47 @@ class LeadController extends BaseController
         // Get marketers for filter dropdown
         $marketers = $this->userModel->getByRole(ROLE_MARKETER);
 
+        // Get lead scores
+        $leadScoreModel = new LeadScore();
+        $scoresMap = [];
+        $leadIds = array_column($leads, 'id');
+        if (!empty($leadIds)) {
+            $placeholders = implode(',', array_fill(0, count($leadIds), '?'));
+            $db = \App\Core\Database::getInstance();
+            $scores = $db->fetchAll(
+                "SELECT lead_id, score, grade FROM lead_scores WHERE lead_id IN ({$placeholders})",
+                $leadIds
+            );
+            foreach ($scores as $score) {
+                $scoresMap[$score['lead_id']] = $score;
+            }
+        }
+
+        // Apply score range filter
+        if ($scoreRange) {
+            $leads = array_filter($leads, function($lead) use ($scoreRange, $scoresMap) {
+                $scoreData = $scoresMap[$lead['id']] ?? null;
+                $score = $scoreData['score'] ?? $lead['score'] ?? 0;
+                
+                switch ($scoreRange) {
+                    case 'hot':
+                        return $score >= 80;
+                    case 'warm':
+                        return $score >= 60 && $score < 80;
+                    case 'cool':
+                        return $score >= 40 && $score < 60;
+                    case 'cold':
+                        return $score < 40;
+                    default:
+                        return true;
+                }
+            });
+        }
+
         // Format data for display
         $tableData = [];
         foreach ($leads as $lead) {
+            $scoreData = $scoresMap[$lead['id']] ?? null;
             $tableData[] = [
                 'id' => $lead['id'],
                 'full_name' => $lead['full_name'],
@@ -92,10 +133,19 @@ class LeadController extends BaseController
                 'interest' => $lead['interest'] ?? '-',
                 'source' => $lead['source'] ?? '-',
                 'status' => ucfirst(str_replace('_', ' ', $lead['status'])),
-                'score' => $lead['score'] ?? 0,
+                'score' => $scoreData['score'] ?? $lead['score'] ?? 0,
+                'grade' => $scoreData['grade'] ?? $this->getScoreGrade($scoreData['score'] ?? $lead['score'] ?? 0),
                 'next_followup' => $lead['next_followup'] ? date('M d, Y', strtotime($lead['next_followup'])) : '-',
                 'created_at' => date('M d, Y', strtotime($lead['created_at']))
             ];
+        }
+
+        // Sort by score if requested
+        if ($sortBy === 'score') {
+            usort($tableData, function($a, $b) use ($sortOrder) {
+                $result = $a['score'] <=> $b['score'];
+                return $sortOrder === 'ASC' ? $result : -$result;
+            });
         }
 
         $this->render('leads/index', [
@@ -106,7 +156,10 @@ class LeadController extends BaseController
                 'status' => $status,
                 'search' => $search,
                 'marketer_id' => $marketerId,
-                'followup_due' => $followupDue
+                'followup_due' => $followupDue,
+                'score_range' => $scoreRange,
+                'sort_by' => $sortBy,
+                'sort_order' => $sortOrder
             ]
         ]);
     }
@@ -166,6 +219,9 @@ class LeadController extends BaseController
         // Create lead
         $leadId = $this->leadModel->create($data);
 
+        // Auto-score the lead
+        $this->scoreLead($leadId);
+
         // Log activity
         $this->activityLog->logAction(
             $this->getUserId(),
@@ -201,10 +257,22 @@ class LeadController extends BaseController
         // Get marketers for assignment
         $marketers = $this->userModel->getByRole(ROLE_MARKETER);
 
+        // Get lead score breakdown
+        $leadScoreModel = new LeadScore();
+        $scoreBreakdown = $leadScoreModel->getScoreBreakdown($id);
+
+        // Get AI follow-up suggestions
+        $aiService = new AIService();
+        $emailLogModel = new EmailLog();
+        $emailHistory = $emailLogModel->getLeadEmailHistory($id);
+        $followUpSuggestions = $aiService->suggestFollowUp($lead, $emailHistory);
+
         $this->render('leads/show', [
             'pageTitle' => $lead['full_name'],
             'lead' => $lead,
-            'marketers' => $marketers
+            'marketers' => $marketers,
+            'scoreBreakdown' => $scoreBreakdown,
+            'followUpSuggestions' => $followUpSuggestions
         ]);
     }
 
@@ -272,6 +340,9 @@ class LeadController extends BaseController
 
         // Update lead
         $this->leadModel->update($id, $data);
+
+        // Auto-score the lead (score may have changed)
+        $this->scoreLead($id);
 
         // Log activity
         $this->activityLog->logAction(
@@ -487,7 +558,11 @@ class LeadController extends BaseController
                 ];
 
                 $leadData = Security::sanitize($leadData);
-                $this->leadModel->create($leadData);
+                $newLeadId = $this->leadModel->create($leadData);
+                
+                // Auto-score the imported lead
+                $this->scoreLead($newLeadId);
+                
                 $imported++;
             }
 
@@ -546,6 +621,88 @@ class LeadController extends BaseController
         $headers = ['full_name', 'phone', 'email', 'interest', 'source', 'status', 'score', 'next_followup', 'created_at'];
         $csvProcessor = new CSVProcessor();
         $csvProcessor->export($exportData, $headers, 'leads_export_' . date('Y-m-d') . '.csv');
+    }
+
+    /**
+     * Score a lead using AI
+     * 
+     * @param int $leadId
+     * @return void
+     */
+    private function scoreLead(int $leadId): void
+    {
+        try {
+            $lead = $this->leadModel->find($leadId);
+            if (!$lead) {
+                return;
+            }
+
+            // Get email interactions
+            $emailLogModel = new EmailLog();
+            $emailHistory = $emailLogModel->getLeadEmailHistory($leadId);
+            
+            $interactions = [
+                'email_opens' => 0,
+                'email_clicks' => 0,
+                'has_responded' => false,
+                'website_visits' => 0,
+                'property_views' => 0,
+                'avg_email_length' => 0
+            ];
+
+            $totalLength = 0;
+            foreach ($emailHistory as $email) {
+                if ($email['opened_at']) {
+                    $interactions['email_opens']++;
+                }
+                if ($email['clicked_at']) {
+                    $interactions['email_clicks']++;
+                }
+                $totalLength += strlen($email['body'] ?? '');
+            }
+
+            if (count($emailHistory) > 0) {
+                $interactions['avg_email_length'] = $totalLength / count($emailHistory);
+            }
+
+            // Calculate score
+            $aiService = new AIService();
+            $scoreResult = $aiService->scoreLead($lead, $interactions);
+
+            // Save score
+            $leadScoreModel = new LeadScore();
+            $leadScoreModel->updateScore(
+                $leadId,
+                $scoreResult['score'],
+                $scoreResult['grade'],
+                $scoreResult['factors']
+            );
+
+            // Update lead's score field (for backward compatibility)
+            $this->leadModel->update($leadId, ['score' => $scoreResult['score']]);
+        } catch (Exception $e) {
+            // Log error but don't break the flow
+            error_log("Error scoring lead {$leadId}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Get score grade from score value
+     * 
+     * @param int $score
+     * @return string
+     */
+    private function getScoreGrade(int $score): string
+    {
+        if ($score >= 80) {
+            return 'A';
+        } elseif ($score >= 60) {
+            return 'B';
+        } elseif ($score >= 40) {
+            return 'C';
+        } else {
+            return 'D';
+        }
     }
 }
 

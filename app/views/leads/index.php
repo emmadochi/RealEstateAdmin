@@ -2,6 +2,7 @@
 $pageTitle = 'Leads';
 $pageSubtitle = 'Manage sales leads';
 $headerActions = [
+    ['url' => '/leads/email/compose', 'icon' => 'email', 'type' => 'info', 'title' => 'Send Email'],
     ['url' => '/leads/import', 'icon' => 'upload', 'type' => 'secondary', 'title' => 'Import CSV'],
     ['url' => '/leads/export', 'icon' => 'download', 'type' => 'default', 'title' => 'Export'],
     ['url' => '/leads/create', 'icon' => 'plus', 'type' => 'primary', 'title' => 'Add New Lead'],
@@ -86,7 +87,25 @@ $headerActions = [
                             ]);
                             ?>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
+                            <?php
+                            $scoreOptions = [
+                                '' => 'All Scores',
+                                'hot' => 'Hot Leads (80+)',
+                                'warm' => 'Warm Leads (60-79)',
+                                'cool' => 'Cool Leads (40-59)',
+                                'cold' => 'Cold Leads (<40)',
+                            ];
+                            partial('components/forms/select-group', [
+                                'label' => 'Score Range',
+                                'name' => 'score_range',
+                                'options' => $scoreOptions,
+                                'value' => $currentFilters['score_range'] ?? '',
+                                'icon' => 'star'
+                            ]);
+                            ?>
+                        </div>
+                        <div class="col-md-2">
                             <label>&nbsp;</label>
                             <div class="form-group">
                                 <button type="submit" class="btn btn-primary btn-block">
@@ -113,6 +132,13 @@ $headerActions = [
                     <h2 class="mb-0"><strong>Leads</strong> List</h2>
                 </div>
                 <div class="d-flex align-items-center">
+                    <div class="btn-group m-r-10" role="group">
+                        <a href="<?php echo route_url('/leads?sort_by=score&sort_order=DESC'); ?>" 
+                           class="btn btn-sm btn-outline-info" 
+                           title="Sort by Score (Highest First)">
+                            <i class="zmdi zmdi-star"></i> Sort by Score
+                        </a>
+                    </div>
                     <a href="<?php echo route_url('/leads/create'); ?>" class="btn btn-primary btn-sm m-r-10">
                         <i class="zmdi zmdi-plus"></i> Add Lead
                     </a>
@@ -156,7 +182,18 @@ $headerActions = [
                         };
                         $statusBadge = '<span class="badge badge-' . $statusClass . '">' . htmlspecialchars(ucfirst(str_replace('_', ' ', $lead['status']))) . '</span>';
 
-                        $scoreBadge = '<span class="badge badge-warning">' . htmlspecialchars($lead['score']) . '</span>';
+                        // Score badge with color coding
+                        $score = $lead['score'] ?? 0;
+                        $grade = $lead['grade'] ?? 'D';
+                        $scoreClass = 'secondary';
+                        if ($score >= 80) {
+                            $scoreClass = 'danger'; // Hot lead - red
+                        } elseif ($score >= 60) {
+                            $scoreClass = 'warning'; // Warm lead - orange/yellow
+                        } elseif ($score >= 40) {
+                            $scoreClass = 'info'; // Cool lead - blue
+                        }
+                        $scoreBadge = '<span class="badge badge-' . $scoreClass . '" title="Grade: ' . htmlspecialchars($grade) . '">' . htmlspecialchars($score) . ' (' . htmlspecialchars($grade) . ')</span>';
 
                         if ($lead['next_followup'] !== '-') {
                             $nextFollowup = '<span class="text-warning"><i class="zmdi zmdi-calendar-check"></i> ' . htmlspecialchars($lead['next_followup']) . '</span>';
@@ -165,16 +202,42 @@ $headerActions = [
                         }
 
                         ob_start();
-                        partial('components/tables/table-actions', [
-                            'viewUrl' => "/leads/{$lead['id']}",
-                            'editUrl' => "/leads/{$lead['id']}/edit",
-                            'deleteUrl' => "/leads/{$lead['id']}",
-                            'deleteConfirm' => 'Are you sure you want to delete this lead?',
-                            'showView' => true,
-                            'showEdit' => true,
-                            'showDelete' => true
-                        ]);
+                        ?>
+                        <div class="btn-group" role="group">
+                            <a href="<?php echo route_url("/leads/{$lead['id']}"); ?>" class="btn btn-sm btn-info" title="View">
+                                <i class="zmdi zmdi-eye"></i>
+                            </a>
+                            <?php if (!empty($lead['email'])): ?>
+                            <a href="<?php echo route_url("/leads/{$lead['id']}/email/compose"); ?>" class="btn btn-sm btn-success" title="Send Email">
+                                <i class="zmdi zmdi-email"></i>
+                            </a>
+                            <?php endif; ?>
+                            <a href="<?php echo route_url("/leads/{$lead['id']}/edit"); ?>" class="btn btn-sm btn-warning" title="Edit">
+                                <i class="zmdi zmdi-edit"></i>
+                            </a>
+                            <form method="POST" action="<?php echo route_url("/leads/{$lead['id']}"); ?>" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this lead?');">
+                                <?php echo csrf_field(); ?>
+                                <input type="hidden" name="_method" value="DELETE">
+                                <button type="submit" class="btn btn-sm btn-danger" title="Delete">
+                                    <i class="zmdi zmdi-delete"></i>
+                                </button>
+                            </form>
+                        </div>
+                        <?php
                         $actions = ob_get_clean();
+
+                        // Get score from lead data (now includes grade)
+                        $score = $lead['score'] ?? 0;
+                        $grade = $lead['grade'] ?? 'D';
+                        $scoreClass = 'secondary';
+                        if ($score >= 80) {
+                            $scoreClass = 'danger'; // Hot lead - red
+                        } elseif ($score >= 60) {
+                            $scoreClass = 'warning'; // Warm lead - orange/yellow
+                        } elseif ($score >= 40) {
+                            $scoreClass = 'info'; // Cool lead - blue
+                        }
+                        $scoreBadge = '<span class="badge badge-' . $scoreClass . '" title="Grade: ' . htmlspecialchars($grade) . '">' . htmlspecialchars($score) . ' (' . htmlspecialchars($grade) . ')</span>';
 
                         $tableRows[] = [
                             '<strong>' . htmlspecialchars($lead['full_name']) . '</strong>',

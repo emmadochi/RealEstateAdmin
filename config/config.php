@@ -55,5 +55,22 @@ return [
         'from_name' => 'Real Estate Admin Portal',
         'log_emails' => true, // Set to false in production to actually send emails
     ],
+    // Email service configuration (SendGrid/Mailgun)
+    'email_service' => [
+        'provider' => 'sendgrid', // 'sendgrid' or 'mailgun'
+        'api_key' => '', // Add your API key here
+        'from_email' => 'noreply@realestate.com',
+        'from_name' => 'Real Estate Admin Portal',
+        'track_opens' => true,
+        'track_clicks' => true,
+    ],
+    // AI service configuration (OpenAI/Anthropic)
+    'ai_service' => [
+        'provider' => 'openai', // 'openai' or 'anthropic'
+        'api_key' => '', // Add your API key here
+        'model' => 'gpt-3.5-turbo', // 'gpt-4', 'gpt-3.5-turbo', 'claude-3', etc.
+        'max_tokens' => 1000,
+        'temperature' => 0.7,
+    ],
 ];
 

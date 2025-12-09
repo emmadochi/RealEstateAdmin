@@ -64,6 +64,25 @@ $router->get('/leads/import', 'LeadController@showImport', [AuthMiddleware::clas
 $router->post('/leads/import', 'LeadController@importCSV', [AuthMiddleware::class]);
 $router->get('/leads/export', 'LeadController@export', [AuthMiddleware::class]);
 
+// Lead Email routes
+$router->get('/leads/email/compose', 'LeadEmailController@compose', [AuthMiddleware::class]);
+$router->get('/leads/{id}/email/compose', 'LeadEmailController@compose', [AuthMiddleware::class]);
+$router->post('/leads/email/send', 'LeadEmailController@send', [AuthMiddleware::class]);
+$router->post('/leads/email/send-bulk', 'LeadEmailController@sendBulk', [AuthMiddleware::class]);
+$router->get('/leads/email/templates', 'LeadEmailController@templates', [AuthMiddleware::class]);
+$router->get('/leads/email/templates/create', 'LeadEmailController@templateCreate', [AuthMiddleware::class]);
+$router->get('/leads/email/templates/{id}/edit', 'LeadEmailController@templateEdit', [AuthMiddleware::class]);
+$router->post('/leads/email/templates', 'LeadEmailController@templateStore', [AuthMiddleware::class]);
+$router->post('/leads/email/templates/{id}', 'LeadEmailController@templateUpdate', [AuthMiddleware::class]);
+$router->delete('/leads/email/templates/{id}', 'LeadEmailController@templateDelete', [AuthMiddleware::class]);
+$router->get('/leads/email/history', 'LeadEmailController@history', [AuthMiddleware::class]);
+$router->get('/leads/{id}/email/history', 'LeadEmailController@history', [AuthMiddleware::class]);
+$router->get('/leads/email/templates/preview', 'LeadEmailController@templatePreview', [AuthMiddleware::class]);
+$router->post('/leads/email/generate-ai', 'LeadEmailController@generateAIEmail', [AuthMiddleware::class]);
+// Email tracking routes (public - no auth required for tracking pixels)
+$router->get('/email/track/open/{trackingId}', 'LeadEmailController@trackOpen');
+$router->get('/email/track/click/{trackingId}', 'LeadEmailController@trackClick');
+
 // Accounting routes
 $router->get('/accounting/invoices', 'AccountingController@invoices', [AuthMiddleware::class]);
 $router->get('/accounting/invoices/create', 'AccountingController@createInvoice', [AuthMiddleware::class]);
