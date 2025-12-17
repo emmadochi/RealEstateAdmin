@@ -243,6 +243,44 @@ class AIService
     }
 
     /**
+     * Suggest best contact time based on engagement signals
+     *
+     * @param array $lead
+     * @param array $emailHistory
+     * @return array ['time' => '10:00 AM', 'reason' => 'Based on recent opens']
+     */
+    public function getBestContactTime(array $lead, array $emailHistory = []): array
+    {
+        // Default recommendation
+        $recommendedTime = '10:00 AM';
+        $reason = 'Default optimal business hour';
+
+        // If we have open times, pick the most frequent hour
+        $hours = [];
+        foreach ($emailHistory as $email) {
+            if (!empty($email['opened_at'])) {
+                $hour = (int) date('G', strtotime($email['opened_at']));
+                $hours[$hour] = ($hours[$hour] ?? 0) + 1;
+            }
+        }
+
+        if (!empty($hours)) {
+            arsort($hours);
+            $bestHour = (int) array_key_first($hours);
+            $recommendedTime = date('g:00 A', mktime($bestHour, 0));
+            $reason = 'Based on past email opens';
+        } elseif (!empty($lead['next_followup'])) {
+            $recommendedTime = '09:30 AM';
+            $reason = 'Aligning with scheduled follow-up';
+        }
+
+        return [
+            'time' => $recommendedTime,
+            'reason' => $reason
+        ];
+    }
+
+    /**
      * Call AI API
      */
     private function callAI(string $prompt): string

@@ -93,8 +93,17 @@ abstract class BaseController
         $userRole = $this->session->get('user_role');
         $allowedRoles = is_array($roles) ? $roles : [$roles];
         
+        // Admin always has access
+        if ($userRole === ROLE_ADMIN) {
+            return;
+        }
+        
         if (!in_array($userRole, $allowedRoles)) {
-            $this->redirect('/dashboard');
+            http_response_code(403);
+            $this->render('errors/403', [
+                'pageTitle' => '403 - Access Forbidden'
+            ]);
+            exit;
         }
     }
 

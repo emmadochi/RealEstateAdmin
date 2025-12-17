@@ -50,14 +50,28 @@ class LeadEmailController extends BaseController
      */
     public function compose(?int $id = null): void
     {
+        // Ensure standard layout is used (not ajax/partial)
+        $this->view->setLayout('main');
+
         $leadId = $id ?? $this->input('lead_id');
         $lead = null;
+        $bestContactTime = null;
         
         if ($leadId) {
             $lead = $this->leadModel->find($leadId);
             if (!$lead) {
                 $this->redirect('/leads')->with('error', 'Lead not found');
                 return;
+            }
+
+            // Attempt to fetch best contact time via AI (non-blocking)
+            try {
+                $bestContactTime = $this->aiService->getBestContactTime($lead);
+                if ($bestContactTime) {
+                    $lead['best_contact_time'] = $bestContactTime;
+                }
+            } catch (Exception $e) {
+                // Do not block compose if AI is unavailable
             }
         }
 
@@ -120,7 +134,7 @@ class LeadEmailController extends BaseController
         }
 
         // Send email
-        $result = $this->mailer->sendToLead($leadId, $subject, $body, $templateId, $user['id']);
+        $result = $this->mailer->sendToLead($leadId, $subject, $body, $user['id'], $templateId);
 
         if ($result['success']) {
             // Re-score lead after email interaction
@@ -191,6 +205,13 @@ class LeadEmailController extends BaseController
         if (!is_array($leadIds)) {
             $leadIds = explode(',', $leadIds);
         }
+        // Remove empties and dedupe
+        $leadIds = array_values(array_unique(array_filter($leadIds, fn($id) => !empty($id))));
+
+        if (empty($leadIds)) {
+            $this->jsonResponse(['success' => false, 'error' => 'No leads selected'], 400);
+            return;
+        }
 
         $results = [];
         $successCount = 0;
@@ -219,7 +240,7 @@ class LeadEmailController extends BaseController
                 $finalBody = $this->mailer->replaceTokens($body, $lead, $user);
             }
 
-            $result = $this->mailer->sendToLead($leadId, $finalSubject, $finalBody, $templateId, $user['id']);
+            $result = $this->mailer->sendToLead($leadId, $finalSubject, $finalBody, $user['id'], $templateId);
             $results[$leadId] = $result;
 
             if ($result['success']) {

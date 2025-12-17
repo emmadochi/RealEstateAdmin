@@ -55,7 +55,19 @@ $tableId = $id ? ' id="' . htmlspecialchars($id) . '"' : '';
         <thead>
             <tr>
                 <?php foreach ($headers as $header): ?>
-                    <th><?php echo is_array($header) ? htmlspecialchars($header['label'] ?? $header) : htmlspecialchars($header); ?></th>
+                    <?php
+                        $label = $header;
+                        $isRaw = false;
+                        $thClass = '';
+                        if (is_array($header)) {
+                            $label = $header['label'] ?? '';
+                            $isRaw = !empty($header['raw']);
+                            $thClass = $header['class'] ?? '';
+                        }
+                    ?>
+                    <th<?php echo $thClass ? ' class="' . htmlspecialchars($thClass) . '"' : ''; ?>>
+                        <?php echo $isRaw ? $label : htmlspecialchars($label); ?>
+                    </th>
                 <?php endforeach; ?>
             </tr>
         </thead>

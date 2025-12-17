@@ -98,9 +98,21 @@ $router->post('/accounting/payments', 'AccountingController@storePayment', [Auth
 $router->get('/accounting/receipts', 'AccountingController@receipts', [AuthMiddleware::class]);
 $router->get('/accounting/receipts/{id}', 'AccountingController@downloadReceipt', [AuthMiddleware::class]);
 
-// Client routes (for invoicing)
+// Client routes (for invoicing - Admin/Accounting)
+$router->get('/clients', 'ClientController@index', [AuthMiddleware::class]);
 $router->get('/clients/create', 'ClientController@create', [AuthMiddleware::class]);
 $router->post('/clients', 'ClientController@store', [AuthMiddleware::class]);
+$router->get('/clients/{id}', 'ClientController@show', [AuthMiddleware::class]);
+$router->get('/clients/{id}/edit', 'ClientController@edit', [AuthMiddleware::class]);
+$router->put('/clients/{id}', 'ClientController@update', [AuthMiddleware::class]);
+$router->delete('/clients/{id}', 'ClientController@delete', [AuthMiddleware::class]);
+
+// Client Portal routes (for clients to view their own data)
+$router->get('/clients/invoices', 'ClientController@invoices', [AuthMiddleware::class]);
+$router->get('/clients/payments', 'ClientController@payments', [AuthMiddleware::class]);
+$router->get('/clients/properties', 'ClientController@properties', [AuthMiddleware::class]);
+$router->get('/clients/profile', 'ClientController@profile', [AuthMiddleware::class]);
+$router->put('/clients/profile', 'ClientController@updateProfile', [AuthMiddleware::class]);
 
 // Media routes
 $router->get('/media/assets', 'MediaController@assets', [AuthMiddleware::class]);
@@ -172,8 +184,22 @@ $router->get('/reports/export/pdf', 'ReportsController@exportPDF', [AuthMiddlewa
 $router->get('/reports/export/csv', 'ReportsController@exportCSV', [AuthMiddleware::class]);
 $router->get('/reports/export/excel', 'ReportsController@exportExcel', [AuthMiddleware::class]);
 
+// AI Insights dashboard
+$router->get('/ai-insights', 'AIInsightsController@index', [AuthMiddleware::class]);
+
 // Activity Logs routes
 $router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
+$router->get('/activity-logs/export/pdf', 'ActivityLogController@exportPDF', [AuthMiddleware::class]);
+$router->get('/activity-logs/export/csv', 'ActivityLogController@exportCSV', [AuthMiddleware::class]);
+
+// Settings routes (Admin only)
+$router->get('/settings', 'SettingsController@index', [AuthMiddleware::class]);
+$router->get('/settings/system', 'SettingsController@system', [AuthMiddleware::class]);
+$router->put('/settings/system', 'SettingsController@updateSystem', [AuthMiddleware::class]);
+$router->get('/settings/roles', 'SettingsController@roles', [AuthMiddleware::class]);
+$router->get('/settings/permissions', 'SettingsController@permissions', [AuthMiddleware::class]);
+$router->get('/settings/email', 'SettingsController@email', [AuthMiddleware::class]);
+$router->put('/settings/email', 'SettingsController@updateEmail', [AuthMiddleware::class]);
 
 // Filter Preset API routes
 $router->post('/api/filter-presets/save', 'FilterPresetController@save', [AuthMiddleware::class]);
@@ -184,6 +210,9 @@ $router->get('/api/filter-presets/list', 'FilterPresetController@list', [AuthMid
 // 404 handler
 $router->notFound(function() {
     http_response_code(404);
-    echo "404 - Page Not Found";
+    $view = new \App\Core\View();
+    $view->render('errors/404', [
+        'pageTitle' => '404 - Page Not Found'
+    ]);
 });
 

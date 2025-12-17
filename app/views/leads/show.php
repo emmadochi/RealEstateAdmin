@@ -287,6 +287,59 @@ $pageSubtitle = 'Lead Details';
             </div>
         </div>
 
+        <!-- AI Property Matches -->
+        <?php if (!empty($propertyMatches)): ?>
+        <div class="card">
+            <div class="header">
+                <h2><strong>AI</strong> Property Matches</h2>
+            </div>
+            <div class="body">
+                <ul class="list-unstyled">
+                    <?php foreach ($propertyMatches as $match): ?>
+                        <?php
+                        $property = $match['property'] ?? [];
+                        $score = $match['score'] ?? 0;
+                        $reasons = $match['reasons'] ?? [];
+                        $statusClass = $score >= 80 ? 'danger' : ($score >= 60 ? 'warning' : ($score >= 40 ? 'info' : 'secondary'));
+                        ?>
+                        <li class="mb-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <a href="<?php echo route_url('/properties/' . ($property['property_id'] ?? $property['id'] ?? '')); ?>" class="d-block">
+                                        <strong><?php echo htmlspecialchars($property['title'] ?? 'Unnamed Property'); ?></strong>
+                                    </a>
+                                    <small class="text-muted d-block">
+                                        <?php echo htmlspecialchars($property['location'] ?? 'Location N/A'); ?>
+                                        <?php if (!empty($property['type'])): ?>
+                                            • <?php echo htmlspecialchars(ucfirst($property['type'])); ?>
+                                        <?php endif; ?>
+                                    </small>
+                                    <?php if (!empty($property['price'])): ?>
+                                        <small class="text-muted d-block">Price: <?php echo formatCurrency($property['price']); ?></small>
+                                    <?php endif; ?>
+                                    <?php if (!empty($reasons)): ?>
+                                        <ul class="m-0 mt-1 ps-3 text-muted">
+                                            <?php foreach ($reasons as $reason): ?>
+                                                <li><?php echo htmlspecialchars($reason); ?></li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge badge-<?php echo $statusClass; ?> badge-lg"><?php echo $score; ?></span>
+                                    <br>
+                                    <a href="<?php echo route_url('/properties/' . ($property['property_id'] ?? $property['id'] ?? '')); ?>" class="btn btn-sm btn-outline-primary mt-2">
+                                        View
+                                    </a>
+                                </div>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <!-- AI Score Breakdown -->
         <?php if (isset($scoreBreakdown) && $scoreBreakdown): ?>
         <div class="card">
@@ -336,33 +389,93 @@ $pageSubtitle = 'Lead Details';
         </div>
         <?php endif; ?>
 
-        <!-- AI Follow-up Suggestions -->
-        <?php if (isset($followUpSuggestions) && !empty($followUpSuggestions)): ?>
+        <!-- AI Recommendations Widget -->
+        <?php if (!empty($followUpSuggestions) || !empty($bestContactTime) || !empty($topPropertyMatch)): ?>
         <div class="card">
             <div class="header">
                 <h2><strong>AI</strong> Recommendations</h2>
             </div>
             <div class="body">
-                <ul class="list-unstyled">
-                    <?php foreach ($followUpSuggestions as $suggestion): ?>
-                        <li class="mb-2">
-                            <div class="d-flex justify-content-between align-items-center">
+                <?php if (!empty($bestContactTime)): ?>
+                    <div class="mb-3">
+                        <strong>Best Contact Time:</strong>
+                        <span class="badge badge-info"><?php echo htmlspecialchars($bestContactTime['time']); ?></span>
+                        <br>
+                        <small class="text-muted"><?php echo htmlspecialchars($bestContactTime['reason'] ?? ''); ?></small>
+                    </div>
+                    <hr>
+                <?php endif; ?>
+
+                <?php if (!empty($topPropertyMatch)): ?>
+                    <?php
+                        $p = $topPropertyMatch['property'] ?? [];
+                        $score = $topPropertyMatch['score'] ?? 0;
+                        $reasons = $topPropertyMatch['reasons'] ?? [];
+                        $statusClass = $score >= 80 ? 'danger' : ($score >= 60 ? 'warning' : ($score >= 40 ? 'info' : 'secondary'));
+                    ?>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <strong>Top Property to Pitch</strong>
                                 <div>
-                                    <strong><?php echo htmlspecialchars($suggestion['action']); ?></strong>
-                                    <br>
-                                    <small class="text-muted"><?php echo htmlspecialchars($suggestion['reason']); ?></small>
+                                    <a href="<?php echo route_url('/properties/' . ($p['property_id'] ?? $p['id'] ?? '')); ?>">
+                                        <?php echo htmlspecialchars($p['title'] ?? 'Unnamed Property'); ?>
+                                    </a>
                                 </div>
-                                <div>
-                                    <span class="badge badge-<?php echo $suggestion['priority'] === 'high' ? 'danger' : 'warning'; ?>">
-                                        <?php echo ucfirst($suggestion['priority']); ?>
-                                    </span>
-                                    <br>
-                                    <small class="text-muted"><?php echo date('M d', strtotime($suggestion['suggested_date'])); ?></small>
-                                </div>
+                                <small class="text-muted d-block">
+                                    <?php echo htmlspecialchars($p['location'] ?? 'Location N/A'); ?>
+                                    <?php if (!empty($p['type'])): ?>
+                                        • <?php echo htmlspecialchars(ucfirst($p['type'])); ?>
+                                    <?php endif; ?>
+                                </small>
+                                <?php if (!empty($p['price'])): ?>
+                                    <small class="text-muted d-block">Price: <?php echo formatCurrency($p['price']); ?></small>
+                                <?php endif; ?>
+                                <?php if (!empty($reasons)): ?>
+                                    <ul class="m-0 mt-1 ps-3 text-muted">
+                                        <?php foreach ($reasons as $reason): ?>
+                                            <li><?php echo htmlspecialchars($reason); ?></li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php endif; ?>
                             </div>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                            <div class="text-end">
+                                <span class="badge badge-<?php echo $statusClass; ?> badge-lg"><?php echo $score; ?></span>
+                                <br>
+                                <a href="<?php echo route_url('/properties/' . ($p['property_id'] ?? $p['id'] ?? '')); ?>" class="btn btn-sm btn-outline-primary mt-2">
+                                    View
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                <?php endif; ?>
+
+                <?php if (!empty($followUpSuggestions)): ?>
+                    <div>
+                        <strong>Next Actions</strong>
+                        <ul class="list-unstyled mb-0 mt-2">
+                            <?php foreach ($followUpSuggestions as $suggestion): ?>
+                                <li class="mb-2">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <strong><?php echo htmlspecialchars($suggestion['action']); ?></strong>
+                                            <br>
+                                            <small class="text-muted"><?php echo htmlspecialchars($suggestion['reason']); ?></small>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="badge badge-<?php echo $suggestion['priority'] === 'high' ? 'danger' : 'warning'; ?>">
+                                                <?php echo ucfirst($suggestion['priority']); ?>
+                                            </span>
+                                            <br>
+                                            <small class="text-muted"><?php echo date('M d', strtotime($suggestion['suggested_date'])); ?></small>
+                                        </div>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
         <?php endif; ?>

@@ -2,6 +2,36 @@
 $session = \App\Core\SessionManager::getInstance();
 $user = $session->get('user');
 $userRole = $session->get('user_role');
+
+// Normalize role string to avoid case/space mismatches (e.g. "Admin", "company admin")
+$normalizedRole = '';
+if (!empty($userRole)) {
+    $normalizedRole = strtolower(trim($userRole));
+    // Map common human-readable variants back to internal role keys
+    $aliases = [
+        'admin' => ROLE_ADMIN,
+        'administrator' => ROLE_ADMIN,
+        'company admin' => ROLE_ADMIN,
+        'company_admin' => ROLE_ADMIN,
+        'head marketer' => ROLE_HEAD_MARKETER,
+        'head_marketer' => ROLE_HEAD_MARKETER,
+        'head of marketing' => ROLE_HEAD_MARKETER,
+        'head media' => ROLE_HEAD_MEDIA,
+        'head_media' => ROLE_HEAD_MEDIA,
+        'head of media' => ROLE_HEAD_MEDIA,
+        'head accounting' => ROLE_HEAD_ACCOUNTING,
+        'head_accounting' => ROLE_HEAD_ACCOUNTING,
+        'head of accounting' => ROLE_HEAD_ACCOUNTING,
+        'head field' => ROLE_HEAD_FIELD,
+        'head_field' => ROLE_HEAD_FIELD,
+        'head of field' => ROLE_HEAD_FIELD,
+    ];
+    if (isset($aliases[$normalizedRole])) {
+        $userRole = $aliases[$normalizedRole];
+    } else {
+        $userRole = $normalizedRole;
+    }
+}
 $userUnit = $session->get('user_unit');
 
 // Icon mapping: Bootstrap Icons -> Material Design Icons
@@ -9,6 +39,7 @@ $iconMap = [
     'speedometer2' => 'zmdi-home',
     'building' => 'zmdi-city-alt',
     'people' => 'zmdi-accounts',
+    'envelope' => 'zmdi-email',
     'images' => 'zmdi-image',
     'receipt' => 'zmdi-receipt',
     'cash-coin' => 'zmdi-money',
@@ -31,6 +62,7 @@ if ($userRole === ROLE_ADMIN) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard', 'active' => true],
         ['title' => 'Properties', 'icon' => 'building', 'url' => '/properties'],
         ['title' => 'Leads', 'icon' => 'people', 'url' => '/leads'],
+        ['title' => 'Emails', 'icon' => 'envelope', 'url' => '/leads/email/templates'],
         ['title' => 'Media Assets', 'icon' => 'images', 'url' => '/media/assets'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Invoices', 'icon' => 'receipt', 'url' => '/accounting/invoices'],
@@ -41,6 +73,7 @@ if ($userRole === ROLE_ADMIN) {
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
         ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/reports'],
         ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
+        ['title' => 'Settings', 'icon' => 'person-badge', 'url' => '/settings'],
     ];
 }
 // Head of Marketing
@@ -49,6 +82,7 @@ elseif ($userRole === ROLE_HEAD_MARKETER) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'Properties', 'icon' => 'building', 'url' => '/properties'],
         ['title' => 'Leads', 'icon' => 'people', 'url' => '/leads'],
+        ['title' => 'Emails', 'icon' => 'envelope', 'url' => '/leads/email/templates'],
         ['title' => 'My Team', 'icon' => 'people-fill', 'url' => '/staff'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
@@ -62,6 +96,7 @@ elseif ($userRole === ROLE_MARKETER) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'My Properties', 'icon' => 'building', 'url' => '/properties'],
         ['title' => 'My Leads', 'icon' => 'people', 'url' => '/leads'],
+        ['title' => 'Emails', 'icon' => 'envelope', 'url' => '/leads/email/templates'],
     ];
 }
 // Head of Media
@@ -89,6 +124,7 @@ elseif ($userRole === ROLE_HEAD_ACCOUNTING) {
         ['title' => 'Invoices', 'icon' => 'receipt', 'url' => '/accounting/invoices'],
         ['title' => 'Payments', 'icon' => 'cash-coin', 'url' => '/accounting/payments'],
         ['title' => 'Receipts', 'icon' => 'file-earmark-text', 'url' => '/accounting/receipts'],
+        ['title' => 'My Team', 'icon' => 'people-fill', 'url' => '/staff'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
         ['title' => 'Reports', 'icon' => 'graph-up', 'url' => '/reports'],
@@ -110,6 +146,7 @@ elseif ($userRole === ROLE_HEAD_FIELD) {
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
         ['title' => 'Projects', 'icon' => 'folder', 'url' => '/projects'],
         ['title' => 'Site Reports', 'icon' => 'file-text', 'url' => '/projects/reports'],
+        ['title' => 'My Team', 'icon' => 'people-fill', 'url' => '/staff'],
         ['title' => 'Office Documents', 'icon' => 'file-earmark-text', 'url' => '/office-documents'],
         ['title' => 'Proposals', 'icon' => 'file-text', 'url' => '/proposals'],
         ['title' => 'Activity Logs', 'icon' => 'clock-history', 'url' => '/activity-logs'],
@@ -126,8 +163,10 @@ elseif ($userRole === ROLE_FIELD) {
 elseif ($userRole === ROLE_CLIENT) {
     $menuItems = [
         ['title' => 'Dashboard', 'icon' => 'speedometer2', 'url' => '/dashboard'],
-        ['title' => 'Invoices', 'icon' => 'receipt', 'url' => '/accounting/invoices'],
-        ['title' => 'Properties', 'icon' => 'building', 'url' => '/properties'],
+        ['title' => 'My Invoices', 'icon' => 'receipt', 'url' => '/clients/invoices'],
+        ['title' => 'Payment History', 'icon' => 'cash-coin', 'url' => '/clients/payments'],
+        ['title' => 'My Properties', 'icon' => 'building', 'url' => '/clients/properties'],
+        ['title' => 'My Profile', 'icon' => 'person-badge', 'url' => '/clients/profile'],
     ];
 }
 // Default/Staff

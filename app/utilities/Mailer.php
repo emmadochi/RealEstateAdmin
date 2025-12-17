@@ -9,7 +9,6 @@ namespace App\Utilities;
 
 use Exception;
 use App\Core\Database;
-use App\Core\Database;
 
 class Mailer
 {
@@ -297,11 +296,11 @@ class Mailer
      * @param int $leadId Lead ID
      * @param string $subject Email subject
      * @param string $body Email body (HTML)
-     * @param int|null $templateId Template ID if using template
      * @param int $userId User ID sending the email
+     * @param int|null $templateId Template ID if using template
      * @return array Returns ['success' => bool, 'email_log_id' => int|null, 'tracking_id' => string|null]
      */
-    public function sendToLead(int $leadId, string $subject, string $body, ?int $templateId = null, int $userId): array
+    public function sendToLead(int $leadId, string $subject, string $body, int $userId, ?int $templateId = null): array
     {
         $db = Database::getInstance();
         
@@ -356,16 +355,16 @@ class Mailer
      * @param array $leadIds Array of lead IDs
      * @param string $subject Email subject
      * @param string $body Email body (HTML)
-     * @param int|null $templateId Template ID if using template
      * @param int $userId User ID sending the email
+     * @param int|null $templateId Template ID if using template
      * @return array Returns results for each lead
      */
-    public function sendBulkToLeads(array $leadIds, string $subject, string $body, ?int $templateId = null, int $userId): array
+    public function sendBulkToLeads(array $leadIds, string $subject, string $body, int $userId, ?int $templateId = null): array
     {
         $results = [];
         
         foreach ($leadIds as $leadId) {
-            $results[$leadId] = $this->sendToLead($leadId, $subject, $body, $templateId, $userId);
+            $results[$leadId] = $this->sendToLead($leadId, $subject, $body, $userId, $templateId);
         }
         
         return $results;

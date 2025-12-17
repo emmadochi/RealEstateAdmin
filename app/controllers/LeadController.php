@@ -17,8 +17,10 @@ use App\Utilities\FileUpload;
 use App\Utilities\CSVProcessor;
 use App\Utilities\Security;
 use App\Utilities\AIService;
+use App\Utilities\Mailer;
 use App\Models\LeadScore;
 use App\Models\EmailLog;
+use App\Models\Property;
 
 class LeadController extends BaseController
 {
@@ -50,6 +52,9 @@ class LeadController extends BaseController
         $search = $this->input('search');
         $marketerId = $this->input('marketer_id');
         $followupDue = $this->input('followup_due');
+        $scoreRange = $this->input('score_range');
+        $sortBy = $this->input('sort_by');
+        $sortOrder = strtoupper($this->input('sort_order') ?: 'DESC');
 
         // Build query conditions
         $conditions = [];
@@ -266,13 +271,41 @@ class LeadController extends BaseController
         $emailLogModel = new EmailLog();
         $emailHistory = $emailLogModel->getLeadEmailHistory($id);
         $followUpSuggestions = $aiService->suggestFollowUp($lead, $emailHistory);
+        $bestContactTime = $aiService->getBestContactTime($lead, $emailHistory);
+
+        // AI Property Matching
+        $propertyMatches = [];
+        try {
+            $propertyModel = new Property();
+            $properties = $propertyModel->findAll([], 'created_at DESC');
+
+            // Exclude unavailable properties (sold/rented)
+            $properties = array_values(array_filter($properties, function($property) {
+                $status = strtolower($property['status'] ?? '');
+                return !in_array($status, ['sold', 'rented']);
+            }));
+
+            if (!empty($properties)) {
+                $propertyMatches = $aiService->matchProperties($lead, $properties);
+                // Keep top 5 matches
+                $propertyMatches = array_slice($propertyMatches, 0, 5);
+            }
+        } catch (\Exception $e) {
+            error_log('AI property matching failed: ' . $e->getMessage());
+        }
+
+        // AI recommendations widget data
+        $topPropertyMatch = $propertyMatches[0] ?? null;
 
         $this->render('leads/show', [
             'pageTitle' => $lead['full_name'],
             'lead' => $lead,
             'marketers' => $marketers,
             'scoreBreakdown' => $scoreBreakdown,
-            'followUpSuggestions' => $followUpSuggestions
+            'followUpSuggestions' => $followUpSuggestions,
+            'propertyMatches' => $propertyMatches,
+            'bestContactTime' => $bestContactTime,
+            'topPropertyMatch' => $topPropertyMatch
         ]);
     }
 
@@ -637,6 +670,10 @@ class LeadController extends BaseController
                 return;
             }
 
+            $leadScoreModel = new LeadScore();
+            $previousScore = $leadScoreModel->getLatestScore($leadId);
+            $previousBand = $previousScore['grade'] ?? null;
+
             // Get email interactions
             $emailLogModel = new EmailLog();
             $emailHistory = $emailLogModel->getLeadEmailHistory($leadId);
@@ -670,7 +707,6 @@ class LeadController extends BaseController
             $scoreResult = $aiService->scoreLead($lead, $interactions);
 
             // Save score
-            $leadScoreModel = new LeadScore();
             $leadScoreModel->updateScore(
                 $leadId,
                 $scoreResult['score'],
@@ -680,6 +716,12 @@ class LeadController extends BaseController
 
             // Update lead's score field (for backward compatibility)
             $this->leadModel->update($leadId, ['score' => $scoreResult['score']]);
+
+            // Trigger automated email sequence when lead becomes hot
+            $newBand = $scoreResult['grade'] ?? null;
+            if (!empty($lead['email']) && $newBand === 'A' && $previousBand !== 'A') {
+                $this->triggerHotLeadEmail($lead, (int) $scoreResult['score']);
+            }
         } catch (Exception $e) {
             // Log error but don't break the flow
             error_log("Error scoring lead {$leadId}: " . $e->getMessage());
@@ -702,6 +744,46 @@ class LeadController extends BaseController
             return 'C';
         } else {
             return 'D';
+        }
+    }
+
+    /**
+     * Send an automated sequence email when a lead becomes hot
+     */
+    private function triggerHotLeadEmail(array $lead, int $score): void
+    {
+        try {
+            $mailer = new Mailer();
+            $subject = "We found great options for you";
+            $body = "<p>Hi {{lead_name}},</p>
+                    <p>Great news! Based on what you're looking for, we have strong matches ready to review with you.</p>
+                    <ul>
+                        <li>Curated property picks aligned to your interest</li>
+                        <li>Fast follow-up at your preferred time</li>
+                        <li>Answers to any questions you have</li>
+                    </ul>
+                    <p>Can we schedule a quick call today to walk you through the best options?</p>
+                    <p>Thanks,<br>{{marketer_name}}</p>";
+
+            $mailer->sendToLead(
+                (int) $lead['id'],
+                $lead['email'],
+                $subject,
+                $body,
+                null,
+                $this->getUserId(),
+                true
+            );
+
+            $this->activityLog->logAction(
+                $this->getUserId(),
+                'automated_email',
+                'leads',
+                (int) $lead['id'],
+                "Automated hot-lead email sent (score {$score})"
+            );
+        } catch (Exception $e) {
+            error_log("Automated hot-lead email failed for lead ID {$lead['id']}: " . $e->getMessage());
         }
     }
 }

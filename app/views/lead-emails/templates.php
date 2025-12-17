@@ -77,6 +77,13 @@ $headerActions = [
                                         </td>
                                         <td>
                                             <div class="btn-group" role="group">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-info preview-template"
+                                                        data-name="<?php echo htmlspecialchars($template['name']); ?>"
+                                                        data-subject="<?php echo htmlspecialchars($template['subject']); ?>"
+                                                        data-body="<?php echo htmlspecialchars($template['body']); ?>">
+                                                    <i class="zmdi zmdi-eye"></i>
+                                                </button>
                                                 <a href="<?php echo route_url('/leads/email/templates/' . $template['id'] . '/edit'); ?>" 
                                                    class="btn btn-sm btn-info" 
                                                    title="Edit">
@@ -97,6 +104,34 @@ $headerActions = [
                         </table>
                     </div>
                 <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="templatePreviewModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Template Preview</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <strong>Name:</strong> <span id="previewTemplateName"></span><br>
+                    <strong>Subject:</strong> <span id="previewTemplateSubject"></span>
+                </div>
+                <hr>
+                <div class="border p-3" id="previewTemplateBody" style="min-height: 200px;"></div>
+                <div class="mt-3 text-muted">
+                    <small>Sample tokens: {{lead_name}}, {{lead_email}}, {{marketer_name}}, {{company_name}}, {{current_date}}</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -131,6 +166,22 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.body.appendChild(form);
                 form.submit();
             }
+        });
+    });
+
+    // Preview handler
+    const previewButtons = document.querySelectorAll('.preview-template');
+    const modal = document.getElementById('templatePreviewModal');
+    const nameEl = document.getElementById('previewTemplateName');
+    const subjectEl = document.getElementById('previewTemplateSubject');
+    const bodyEl = document.getElementById('previewTemplateBody');
+
+    previewButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            nameEl.textContent = btn.getAttribute('data-name') || '';
+            subjectEl.textContent = btn.getAttribute('data-subject') || '';
+            bodyEl.innerHTML = (btn.getAttribute('data-body') || '').replace(/\\n/g, '<br>');
+            $('#templatePreviewModal').modal('show');
         });
     });
 });

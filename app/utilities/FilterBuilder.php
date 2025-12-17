@@ -272,8 +272,11 @@ class FilterBuilder
 
             // Handle search (multiple fields)
             if ($key === 'search' && isset($fieldMap['search_fields'])) {
-                $builder->orWhere(function($subBuilder) use ($value, $fieldMap['search_fields']) {
-                    foreach ($fieldMap['search_fields'] as $searchField) {
+                // Capture search fields outside the closure for older PHP versions
+                $searchFields = $fieldMap['search_fields'];
+
+                $builder->orWhere(function($subBuilder) use ($value, $searchFields) {
+                    foreach ($searchFields as $searchField) {
                         $subBuilder->where($searchField, $value, 'LIKE');
                     }
                 });

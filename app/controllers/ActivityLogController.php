@@ -155,5 +155,227 @@ class ActivityLogController extends BaseController
             ]
         ]);
     }
+
+    /**
+     * Export activity logs as PDF.
+     */
+    public function exportPDF(): void
+    {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
+
+        // Only admin and heads can export activity logs
+        $allowedRoles = [
+            ROLE_ADMIN,
+            ROLE_HEAD_MARKETER,
+            ROLE_HEAD_MEDIA,
+            ROLE_HEAD_ACCOUNTING,
+            ROLE_HEAD_FIELD
+        ];
+
+        if (!in_array($userRole, $allowedRoles)) {
+            $this->setFlash('error', 'You do not have permission to export activity logs.');
+            $this->redirect('/activity-logs');
+            return;
+        }
+
+        // Get filters (same as index method)
+        $userId = $this->input('user_id');
+        $action = $this->input('action');
+        $dateFrom = $this->input('date_from');
+        $dateTo = $this->input('date_to');
+        $search = $this->input('search');
+
+        // Build query (same logic as index)
+        $db = \App\Core\Database::getInstance();
+        $conditions = [];
+        $params = [];
+
+        // If head of unit, filter by their unit's users
+        if ($userRole !== ROLE_ADMIN) {
+            $unit = $user['unit'] ?? '';
+            if ($unit) {
+                $conditions[] = "u.unit = ?";
+                $params[] = $unit;
+            }
+        }
+
+        if ($userId) {
+            $conditions[] = "al.user_id = ?";
+            $params[] = $userId;
+        }
+
+        if ($action) {
+            $conditions[] = "al.action = ?";
+            $params[] = $action;
+        }
+
+        if ($dateFrom) {
+            $conditions[] = "DATE(al.created_at) >= ?";
+            $params[] = $dateFrom;
+        }
+
+        if ($dateTo) {
+            $conditions[] = "DATE(al.created_at) <= ?";
+            $params[] = $dateTo;
+        }
+
+        if ($search) {
+            $conditions[] = "(al.description LIKE ? OR u.full_name LIKE ?)";
+            $params[] = "%{$search}%";
+            $params[] = "%{$search}%";
+        }
+
+        $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
+
+        // Get all logs (no pagination for export)
+        $sql = "SELECT al.*, u.full_name, u.email, u.role, u.unit 
+                FROM activity_logs al
+                LEFT JOIN users u ON al.user_id = u.id
+                {$whereClause}
+                ORDER BY al.created_at DESC
+                LIMIT 1000"; // Limit to 1000 records for PDF
+        
+        $logs = $db->fetchAll($sql, $params);
+
+        $filename = 'activity_logs_' . date('Y-m-d') . '.pdf';
+
+        $pdfGenerator = new \App\Utilities\PDFGenerator();
+        $pdfGenerator->renderView('activity-logs/pdf', [
+            'logs' => $logs,
+            'filters' => [
+                'user_id' => $userId,
+                'action' => $action,
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'search' => $search
+            ],
+            'generatedAt' => date('Y-m-d H:i:s'),
+            'generatedBy' => $user['full_name'] ?? 'Unknown',
+        ], $filename, true);
+    }
+
+    /**
+     * Export activity logs as CSV.
+     */
+    public function exportCSV(): void
+    {
+        $user = $this->getUser();
+        $userRole = $user['role'] ?? '';
+
+        // Only admin and heads can export activity logs
+        $allowedRoles = [
+            ROLE_ADMIN,
+            ROLE_HEAD_MARKETER,
+            ROLE_HEAD_MEDIA,
+            ROLE_HEAD_ACCOUNTING,
+            ROLE_HEAD_FIELD
+        ];
+
+        if (!in_array($userRole, $allowedRoles)) {
+            $this->setFlash('error', 'You do not have permission to export activity logs.');
+            $this->redirect('/activity-logs');
+            return;
+        }
+
+        // Get filters (same as index method)
+        $userId = $this->input('user_id');
+        $action = $this->input('action');
+        $dateFrom = $this->input('date_from');
+        $dateTo = $this->input('date_to');
+        $search = $this->input('search');
+
+        // Build query (same logic as index)
+        $db = \App\Core\Database::getInstance();
+        $conditions = [];
+        $params = [];
+
+        // If head of unit, filter by their unit's users
+        if ($userRole !== ROLE_ADMIN) {
+            $unit = $user['unit'] ?? '';
+            if ($unit) {
+                $conditions[] = "u.unit = ?";
+                $params[] = $unit;
+            }
+        }
+
+        if ($userId) {
+            $conditions[] = "al.user_id = ?";
+            $params[] = $userId;
+        }
+
+        if ($action) {
+            $conditions[] = "al.action = ?";
+            $params[] = $action;
+        }
+
+        if ($dateFrom) {
+            $conditions[] = "DATE(al.created_at) >= ?";
+            $params[] = $dateFrom;
+        }
+
+        if ($dateTo) {
+            $conditions[] = "DATE(al.created_at) <= ?";
+            $params[] = $dateTo;
+        }
+
+        if ($search) {
+            $conditions[] = "(al.description LIKE ? OR u.full_name LIKE ?)";
+            $params[] = "%{$search}%";
+            $params[] = "%{$search}%";
+        }
+
+        $whereClause = !empty($conditions) ? "WHERE " . implode(" AND ", $conditions) : "";
+
+        // Get all logs (no pagination for export)
+        $sql = "SELECT al.*, u.full_name, u.email, u.role, u.unit 
+                FROM activity_logs al
+                LEFT JOIN users u ON al.user_id = u.id
+                {$whereClause}
+                ORDER BY al.created_at DESC";
+        
+        $logs = $db->fetchAll($sql, $params);
+
+        $filename = 'activity_logs_' . date('Y-m-d') . '.csv';
+
+        // Set CSV headers
+        header('Content-Type: text/csv');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        $output = fopen('php://output', 'w');
+        
+        // Write CSV headers
+        fputcsv($output, [
+            'Date & Time',
+            'User',
+            'Email',
+            'Role',
+            'Action',
+            'Description',
+            'Model Type',
+            'Model ID',
+            'IP Address'
+        ]);
+
+        // Write data rows
+        foreach ($logs as $log) {
+            fputcsv($output, [
+                $log['created_at'] ?? '',
+                $log['full_name'] ?? 'Unknown',
+                $log['email'] ?? '',
+                ucfirst(str_replace('_', ' ', $log['role'] ?? '')),
+                ucfirst($log['action'] ?? ''),
+                $log['description'] ?? '',
+                ucfirst(str_replace('_', ' ', $log['model_type'] ?? '')),
+                $log['model_id'] ?? '',
+                $log['ip_address'] ?? ''
+            ]);
+        }
+        
+        fclose($output);
+        exit;
+    }
 }
 

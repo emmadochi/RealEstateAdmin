@@ -9,6 +9,25 @@ $pageSubtitle = 'System activity and audit trail';
             <h2 class="mb-0">Activity Logs</h2>
             <p class="text-muted">System activity and audit trail</p>
         </div>
+        <div>
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="zmdi zmdi-download"></i> Export
+                </button>
+                <ul class="dropdown-menu">
+                    <li>
+                        <a class="dropdown-item" href="<?php echo route_url('/activity-logs/export/pdf?' . http_build_query($currentFilters)); ?>">
+                            <i class="zmdi zmdi-file-pdf"></i> Export as PDF
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="<?php echo route_url('/activity-logs/export/csv?' . http_build_query($currentFilters)); ?>">
+                            <i class="zmdi zmdi-file-text"></i> Export as CSV
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
 

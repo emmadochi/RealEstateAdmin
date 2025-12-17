@@ -139,6 +139,9 @@ $headerActions = [
                             <i class="zmdi zmdi-star"></i> Sort by Score
                         </a>
                     </div>
+                    <button type="submit" form="leadBulkForm" class="btn btn-sm btn-success m-r-10">
+                        <i class="zmdi zmdi-mail-send"></i> Send Bulk Email
+                    </button>
                     <a href="<?php echo route_url('/leads/create'); ?>" class="btn btn-primary btn-sm m-r-10">
                         <i class="zmdi zmdi-plus"></i> Add Lead
                     </a>
@@ -159,6 +162,8 @@ $headerActions = [
                 </div>
             </div>
             <div class="body table-responsive">
+                <form id="leadBulkForm" method="POST" action="<?php echo route_url('/leads/email/bulk-send'); ?>">
+                    <?php echo csrf_field(); ?>
                 <?php if (empty($leads)): ?>
                     <div class="text-center p-5">
                         <i class="zmdi zmdi-inbox zmdi-hc-5x col-blue m-b-20"></i>
@@ -169,7 +174,19 @@ $headerActions = [
                     </div>
                 <?php else: ?>
                     <?php
-                    $tableHeaders = ['Name', 'Phone', 'Email', 'Interest', 'Source', 'Status', 'Score', 'Next Follow-up', 'Actions'];
+                    $tableHeaders = [
+                        ['label' => '<input type="checkbox" id="selectAllLeads">', 'raw' => true, 'class' => 'text-center'],
+                        ['label' => 'Name', 'class' => 'align-middle'],
+                        ['label' => 'Phone', 'class' => 'align-middle'],
+                        ['label' => 'Email', 'class' => 'align-middle'],
+                        ['label' => 'Interest', 'class' => 'align-middle'],
+                        ['label' => 'Source', 'class' => 'align-middle'],
+                        ['label' => 'Status', 'class' => 'align-middle'],
+                        ['label' => 'Score', 'class' => 'align-middle'],
+                        ['label' => 'Email Status', 'class' => 'align-middle'],
+                        ['label' => 'Next Follow-up', 'class' => 'align-middle'],
+                        ['label' => 'Actions', 'class' => 'align-middle text-center'],
+                    ];
                     $tableRows = [];
                     foreach ($leads as $lead) {
                         $statusClass = match($lead['status']) {
@@ -239,16 +256,40 @@ $headerActions = [
                         }
                         $scoreBadge = '<span class="badge badge-' . $scoreClass . '" title="Grade: ' . htmlspecialchars($grade) . '">' . htmlspecialchars($score) . ' (' . htmlspecialchars($grade) . ')</span>';
 
+                        // Email status badges
+                        $emailStatus = $lead['last_email_status'] ?? null;
+                        $emailOpened = $lead['last_email_opened_at'] ?? null;
+                        $emailClicked = $lead['last_email_clicked_at'] ?? null;
+                        $emailStatusBadge = '<span class="badge badge-secondary">No emails</span>';
+                        if ($emailStatus) {
+                            $badgeClass = match($emailStatus) {
+                                'sent', 'delivered' => 'success',
+                                'bounced', 'failed' => 'danger',
+                                'pending' => 'warning',
+                                default => 'secondary'
+                            };
+                            $emailStatusBadge = '<span class="badge badge-' . $badgeClass . '">' . htmlspecialchars(ucfirst($emailStatus)) . '</span>';
+                        }
+                        $openBadge = $emailOpened
+                            ? '<span class="badge badge-success"><i class="zmdi zmdi-eye"></i> Opened</span>'
+                            : '<span class="badge badge-secondary"><i class="zmdi zmdi-eye-off"></i> Not opened</span>';
+                        $clickBadge = $emailClicked
+                            ? '<span class="badge badge-primary mt-1"><i class="zmdi zmdi-link"></i> Clicked</span>'
+                            : '<span class="badge badge-secondary mt-1"><i class="zmdi zmdi-link"></i> No clicks</span>';
+                        $emailBadges = '<div class="d-flex flex-column">' . $emailStatusBadge . '<span class="mt-1">' . $openBadge . '</span><span class="mt-1">' . $clickBadge . '</span></div>';
+
                         $tableRows[] = [
-                            '<strong>' . htmlspecialchars($lead['full_name']) . '</strong>',
-                            htmlspecialchars($lead['phone']),
-                            htmlspecialchars($lead['email'] ?? '-'),
-                            htmlspecialchars($lead['interest'] ?? '-'),
-                            htmlspecialchars($lead['source'] ?? '-'),
-                            $statusBadge,
-                            $scoreBadge,
-                            $nextFollowup,
-                            $actions
+                            '<input type="checkbox" class="lead-checkbox" name="lead_ids[]" value="' . htmlspecialchars($lead['id']) . '">',
+                            '<div class="align-middle"><strong>' . htmlspecialchars($lead['full_name']) . '</strong></div>',
+                            '<div class="align-middle">' . htmlspecialchars($lead['phone']) . '</div>',
+                            '<div class="align-middle">' . htmlspecialchars($lead['email'] ?? '-') . '</div>',
+                            '<div class="align-middle">' . htmlspecialchars($lead['interest'] ?? '-') . '</div>',
+                            '<div class="align-middle">' . htmlspecialchars($lead['source'] ?? '-') . '</div>',
+                            '<div class="align-middle">' . $statusBadge . '</div>',
+                            '<div class="align-middle">' . $scoreBadge . '</div>',
+                            '<div class="align-middle">' . $emailBadges . '</div>',
+                            '<div class="align-middle">' . $nextFollowup . '</div>',
+                            '<div class="align-middle text-center">' . $actions . '</div>',
                         ];
                     }
                     partial('components/tables/simple-table', [
@@ -260,8 +301,33 @@ $headerActions = [
                     ]);
                     ?>
                 <?php endif; ?>
+                </form>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAllLeads');
+    const checkboxes = document.querySelectorAll('.lead-checkbox');
+    const bulkForm = document.getElementById('leadBulkForm');
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+        });
+    }
+
+    if (bulkForm) {
+        bulkForm.addEventListener('submit', function(e) {
+            const anySelected = Array.from(checkboxes).some(cb => cb.checked);
+            if (!anySelected) {
+                e.preventDefault();
+                alert('Select at least one lead to send bulk email.');
+            }
+        });
+    }
+});
+</script>
 
