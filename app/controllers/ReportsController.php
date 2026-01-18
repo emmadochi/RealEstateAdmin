@@ -16,8 +16,10 @@ use App\Models\Property;
 use App\Models\Project;
 use App\Models\MediaRequest;
 use App\Models\SiteReport;
+use App\Models\ReportModel;
 use App\Utilities\PDFGenerator;
 use App\Utilities\CSVProcessor;
+use App\Utilities\ReportBuilder;
 
 class ReportsController extends BaseController
 {
@@ -27,6 +29,11 @@ class ReportsController extends BaseController
     private Lead $leadModel;
     private Property $propertyModel;
     private Project $projectModel;
+    private ReportModel $reportModel;
+    private ReportBuilder $reportBuilder;
+    private ScheduledReport $scheduledReportModel;
+    private ReportTemplate $reportTemplateModel;
+    private ReportScheduler $reportScheduler;
 
     public function __construct()
     {
@@ -39,6 +46,8 @@ class ReportsController extends BaseController
         $this->leadModel = new Lead();
         $this->propertyModel = new Property();
         $this->projectModel = new Project();
+        $this->reportModel = new ReportModel();
+        $this->reportBuilder = new ReportBuilder();
     }
 
     /**
@@ -798,6 +807,200 @@ class ReportsController extends BaseController
         
         fclose($output);
         exit;
+    }
+
+    /**
+     * Financial analysis report.
+     */
+    public function financial(): void
+    {
+        $this->requireRole([ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING]);
+
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        $data = $this->reportModel->getFinancialAnalysis($startDate, $endDate);
+
+        // Format data for charts
+        $chartData = [
+            'payment_methods' => $this->reportBuilder->formatForChart(
+                $data['payment_methods'] ?? [],
+                'payment_method',
+                'total'
+            ),
+            'revenue_by_month' => $this->reportBuilder->formatForChart(
+                $data['revenue_by_month'] ?? [],
+                'month',
+                'total'
+            ),
+            'invoice_status' => $this->reportBuilder->formatForChart(
+                $data['invoice_status'] ?? [],
+                'status',
+                'total'
+            ),
+        ];
+
+        $this->render('reports/financial', [
+            'pageTitle' => 'Financial Analysis Report',
+            'data' => $data,
+            'chartData' => $chartData,
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ],
+        ]);
+    }
+
+    /**
+     * Lead conversion analysis report.
+     */
+    public function leadConversion(): void
+    {
+        $user = $this->getUser();
+        $role = $user['role'] ?? '';
+        
+        // Only admin and marketing roles can access
+        $allowedRoles = [ROLE_ADMIN, ROLE_HEAD_MARKETER, ROLE_MARKETER];
+        if (!in_array($role, $allowedRoles)) {
+            $this->setFlash('error', 'You do not have permission to view this report.');
+            $this->redirect('/reports');
+            return;
+        }
+
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        $filters = [];
+        if ($role !== ROLE_ADMIN && isset($user['id'])) {
+            $filters['user_id'] = $user['id'];
+        }
+        if ($this->input('source')) {
+            $filters['source'] = $this->input('source');
+        }
+
+        $data = $this->reportModel->getLeadConversionAnalysis($startDate, $endDate, $filters);
+
+        // Format data for charts
+        $chartData = [
+            'leads_by_status' => $this->reportBuilder->formatForChart(
+                $data['leads_by_status'] ?? [],
+                'status',
+                'count'
+            ),
+            'leads_by_source' => $this->reportBuilder->formatForChart(
+                $data['leads_by_source'] ?? [],
+                'source',
+                'count'
+            ),
+            'conversion_funnel' => [
+                'labels' => array_keys($data['conversion_funnel'] ?? []),
+                'data' => array_values($data['conversion_funnel'] ?? []),
+            ],
+        ];
+
+        $this->render('reports/leads', [
+            'pageTitle' => 'Lead Conversion Analysis',
+            'data' => $data,
+            'chartData' => $chartData,
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'source' => $filters['source'] ?? null,
+            ],
+        ]);
+    }
+
+    /**
+     * Project performance analysis report.
+     */
+    public function projectPerformance(): void
+    {
+        $user = $this->getUser();
+        $role = $user['role'] ?? '';
+        
+        // Only admin and field roles can access
+        $allowedRoles = [ROLE_ADMIN, ROLE_HEAD_FIELD, ROLE_FIELD];
+        if (!in_array($role, $allowedRoles)) {
+            $this->setFlash('error', 'You do not have permission to view this report.');
+            $this->redirect('/reports');
+            return;
+        }
+
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        $filters = [];
+        if ($role !== ROLE_ADMIN && isset($user['id'])) {
+            $filters['user_id'] = $user['id'];
+        }
+        if ($this->input('stage')) {
+            $filters['stage'] = $this->input('stage');
+        }
+
+        $data = $this->reportModel->getProjectPerformanceAnalysis($startDate, $endDate, $filters);
+
+        // Format data for charts
+        $chartData = [
+            'projects_by_stage' => $this->reportBuilder->formatForChart(
+                $data['projects_by_stage'] ?? [],
+                'stage',
+                'count'
+            ),
+        ];
+
+        $this->render('reports/projects', [
+            'pageTitle' => 'Project Performance Analysis',
+            'data' => $data,
+            'chartData' => $chartData,
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'stage' => $filters['stage'] ?? null,
+            ],
+        ]);
+    }
+
+    /**
+     * Unit productivity comparison report.
+     */
+    public function productivity(): void
+    {
+        $this->requireRole([ROLE_ADMIN]);
+
+        $startDate = $this->input('start_date') ?: date('Y-m-01');
+        $endDate = $this->input('end_date') ?: date('Y-m-t');
+
+        $data = $this->reportModel->getUnitProductivityComparison($startDate, $endDate);
+
+        // Format data for charts
+        $chartData = [
+            'units' => ['Marketing', 'Media', 'Accounting', 'Field'],
+            'productivity_metrics' => [
+                'leads' => [
+                    $data['marketing']['leads'] ?? 0,
+                    0, // Media doesn't have leads
+                    0, // Accounting doesn't have leads
+                    0, // Field doesn't have leads
+                ],
+                'conversion_rate' => [
+                    $data['marketing']['conversion_rate'] ?? 0,
+                    $data['media']['completion_rate'] ?? 0,
+                    ($data['accounting']['invoices'] > 0) ? 
+                        round(($data['accounting']['payments'] / $data['accounting']['invoices']) * 100, 2) : 0,
+                    $data['field']['completion_rate'] ?? 0,
+                ],
+            ],
+        ];
+
+        $this->render('reports/productivity', [
+            'pageTitle' => 'Unit Productivity Comparison',
+            'data' => $data,
+            'chartData' => $chartData,
+            'filters' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+            ],
+        ]);
     }
 }
 

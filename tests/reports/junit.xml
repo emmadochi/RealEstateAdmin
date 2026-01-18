@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="SecurityTest" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" tests="12" assertions="68" errors="0" failures="0" skipped="0" time="8.019672">
+    <testcase name="testXssPrevention" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="129" class="SecurityTest" classname="SecurityTest" assertions="12" time="0.031879"/>
+    <testcase name="testCsrfTokenGeneration" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="48" class="SecurityTest" classname="SecurityTest" assertions="7" time="0.030034"/>
+    <testcase name="testSqlInjectionPrevention" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="151" class="SecurityTest" classname="SecurityTest" assertions="4" time="0.000664"/>
+    <testcase name="testSpecialCharactersHandling" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="200" class="SecurityTest" classname="SecurityTest" assertions="3" time="0.000623"/>
+    <testcase name="testRandomTokenGeneration" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="217" class="SecurityTest" classname="SecurityTest" assertions="6" time="0.002444"/>
+    <testcase name="testHtmlEscaping" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="239" class="SecurityTest" classname="SecurityTest" assertions="4" time="0.002251"/>
+    <testcase name="testPasswordVerificationWrong" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="253" class="SecurityTest" classname="SecurityTest" assertions="3" time="3.194380"/>
+    <testcase name="testInputSanitization" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="100" class="SecurityTest" classname="SecurityTest" assertions="6" time="0.000392"/>
+    <testcase name="testTokenGeneration" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="73" class="SecurityTest" classname="SecurityTest" assertions="7" time="0.000404"/>
+    <testcase name="testDataTypePreservation" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="172" class="SecurityTest" classname="SecurityTest" assertions="10" time="0.000786"/>
+    <testcase name="testPasswordHashing" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="14" class="SecurityTest" classname="SecurityTest" assertions="4" time="2.714593"/>
+    <testcase name="testPasswordVerification" file="C:\xampp\htdocs\5million\realEstate adimin portal\tests\Unit\Utilities\SecurityTest.php" line="35" class="SecurityTest" classname="SecurityTest" assertions="2" time="2.041223"/>
+  </testsuite>
+</testsuites>

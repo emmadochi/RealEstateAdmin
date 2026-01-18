@@ -51,6 +51,72 @@ $section = $sections[$role] ?? 'General';
     </div>
 </div>
 
+<!-- Detailed Reports Navigation -->
+<?php if (in_array($role, [ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING, ROLE_HEAD_MARKETER, ROLE_MARKETER, ROLE_HEAD_FIELD, ROLE_FIELD])): ?>
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="zmdi zmdi-chart"></i> Detailed Reports
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <?php if (in_array($role, [ROLE_ADMIN, ROLE_HEAD_ACCOUNTING, ROLE_ACCOUNTING])): ?>
+                    <div class="col-lg-3 col-md-6 mb-3">
+                        <a href="<?php echo route_url('/reports/financial?' . http_build_query($filters)); ?>" class="card text-decoration-none h-100 border-primary">
+                            <div class="card-body text-center">
+                                <i class="zmdi zmdi-money zmdi-hc-3x text-primary mb-3"></i>
+                                <h5 class="card-title">Financial Analysis</h5>
+                                <p class="card-text text-muted small">Revenue, invoices, payments, and profit margins</p>
+                            </div>
+                        </a>
+                    </div>
+                    <?php endif; ?>
+                    
+                    <?php if (in_array($role, [ROLE_ADMIN, ROLE_HEAD_MARKETER, ROLE_MARKETER])): ?>
+                    <div class="col-lg-3 col-md-6 mb-3">
+                        <a href="<?php echo route_url('/reports/lead-conversion?' . http_build_query($filters)); ?>" class="card text-decoration-none h-100 border-success">
+                            <div class="card-body text-center">
+                                <i class="zmdi zmdi-accounts zmdi-hc-3x text-success mb-3"></i>
+                                <h5 class="card-title">Lead Conversion</h5>
+                                <p class="card-text text-muted small">Conversion rates, funnel analysis, and source tracking</p>
+                            </div>
+                        </a>
+                    </div>
+                    <?php endif; ?>
+                    
+                    <?php if (in_array($role, [ROLE_ADMIN, ROLE_HEAD_FIELD, ROLE_FIELD])): ?>
+                    <div class="col-lg-3 col-md-6 mb-3">
+                        <a href="<?php echo route_url('/reports/project-performance?' . http_build_query($filters)); ?>" class="card text-decoration-none h-100 border-info">
+                            <div class="card-body text-center">
+                                <i class="zmdi zmdi-assignment zmdi-hc-3x text-info mb-3"></i>
+                                <h5 class="card-title">Project Performance</h5>
+                                <p class="card-text text-muted small">Completion rates, timelines, and project metrics</p>
+                            </div>
+                        </a>
+                    </div>
+                    <?php endif; ?>
+                    
+                    <?php if ($role === ROLE_ADMIN): ?>
+                    <div class="col-lg-3 col-md-6 mb-3">
+                        <a href="<?php echo route_url('/reports/productivity?' . http_build_query($filters)); ?>" class="card text-decoration-none h-100 border-warning">
+                            <div class="card-body text-center">
+                                <i class="zmdi zmdi-chart-donut zmdi-hc-3x text-warning mb-3"></i>
+                                <h5 class="card-title">Productivity Comparison</h5>
+                                <p class="card-text text-muted small">Unit-by-unit productivity metrics</p>
+                            </div>
+                        </a>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Date Range Filter -->
 <div class="row mb-4">
     <div class="col-12">

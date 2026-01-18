@@ -1,0 +1,14 @@
+Security
+ [x] Password hashing
+ [x] Password verification
+ [x] Csrf token generation
+ [x] Token generation
+ [x] Input sanitization
+ [x] Xss prevention
+ [x] Sql injection prevention
+ [x] Data type preservation
+ [x] Special characters handling
+ [x] Random token generation
+ [x] Html escaping
+ [x] Password verification wrong
+

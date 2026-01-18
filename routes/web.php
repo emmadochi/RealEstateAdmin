@@ -180,6 +180,10 @@ $router->get('/office-documents/{id}/download', 'OfficeDocumentController@downlo
 
 // Reports routes
 $router->get('/reports', 'ReportsController@index', [AuthMiddleware::class]);
+$router->get('/reports/financial', 'ReportsController@financial', [AuthMiddleware::class]);
+$router->get('/reports/lead-conversion', 'ReportsController@leadConversion', [AuthMiddleware::class]);
+$router->get('/reports/project-performance', 'ReportsController@projectPerformance', [AuthMiddleware::class]);
+$router->get('/reports/productivity', 'ReportsController@productivity', [AuthMiddleware::class]);
 $router->get('/reports/export/pdf', 'ReportsController@exportPDF', [AuthMiddleware::class]);
 $router->get('/reports/export/csv', 'ReportsController@exportCSV', [AuthMiddleware::class]);
 $router->get('/reports/export/excel', 'ReportsController@exportExcel', [AuthMiddleware::class]);
@@ -189,6 +193,12 @@ $router->get('/ai-insights', 'AIInsightsController@index', [AuthMiddleware::clas
 
 // Activity Logs routes
 $router->get('/activity-logs', 'ActivityLogController@index', [AuthMiddleware::class]);
+$router->get('/activity-logs/analytics', 'ActivityLogController@analytics', [AuthMiddleware::class]);
+$router->get('/activity-logs/archives', 'ActivityLogController@archives', [AuthMiddleware::class]);
+$router->post('/activity-logs/archive', 'ActivityLogController@archive', [AuthMiddleware::class]);
+$router->post('/activity-logs/cleanup', 'ActivityLogController@cleanup', [AuthMiddleware::class]);
+$router->get('/activity-logs/archives/{id}/restore', 'ActivityLogController@restore', [AuthMiddleware::class]);
+$router->get('/activity-logs/archive-stats', 'ActivityLogController@archiveStats', [AuthMiddleware::class]);
 $router->get('/activity-logs/export/pdf', 'ActivityLogController@exportPDF', [AuthMiddleware::class]);
 $router->get('/activity-logs/export/csv', 'ActivityLogController@exportCSV', [AuthMiddleware::class]);
 
